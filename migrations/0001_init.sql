@@ -1,0 +1,11 @@
+CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE members (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, salt TEXT NOT NULL, pin TEXT NOT NULL,
+  organiser INTEGER NOT NULL DEFAULT 0, joined TEXT NOT NULL, created INTEGER NOT NULL,
+  fails INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE sessions (token TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE, created INTEGER NOT NULL);
+CREATE TABLE entries (
+  id TEXT PRIMARY KEY, member TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('drink','run')), type TEXT, metres INTEGER, day TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX entries_member_day ON entries (member, day);
+CREATE INDEX sessions_member ON sessions (member);

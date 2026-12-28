@@ -1,0 +1,21 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { score, weekday, addDays, BADGES } from '../public/score.js';
+const me = { id: 'a', joined: '2027-01-01' }; let k = 0;
+const d = (day, type = 'beer') => ({ id: k++, member: 'a', kind: 'drink', type, day, at: k }), r = (day, km) => ({ id: k++, member: 'a', kind: 'run', metres: km * 1000, day, at: k });
+const won = s => s.badges.filter(b => b.won).map(b => b.id);
+test('weekdays', () => { assert.equal(weekday('2027-01-01'), 4); assert.equal(weekday('2026-12-28'), 0) });
+test('a kilometre per drink', () => { const s = score(me, [d('2027-01-02'), d('2027-01-02', 'wine'), r('2027-01-03', 5)], '2027-01-10'); assert.equal(s.balance, 3000); assert.equal(s.drinks, 2); assert.equal(s.types.wine, 1); assert.equal(s.week[5], 2) });
+test('projection: 73 days in, year end is five times the balance', () => { const s = score(me, [r('2027-02-01', 68), ...Array(61).fill(0).map(() => d('2027-02-01'))], '2027-03-14'); assert.equal(s.days, 73); assert.equal(Math.round(s.projected), 35000); assert.equal(s.needWeek > 0, true) });
+test('no projection in the first week or warm-up', () => { assert.equal(score(me, [], '2027-01-06').projected, null); assert.equal(score({ id: 'a', joined: '2026-12-28' }, [], '2026-12-31').projected, null) });
+test('warm-up entries never count in 2027', () => { const e = [{ ...d('2026-12-29') }]; assert.equal(score(me, e, '2026-12-30').drinks, 1); assert.equal(score(me, e, '2027-01-01').drinks, 0) });
+test('square streak gives you until the end of the next day', () => {
+  assert.equal(score(me, [d('2027-01-05'), r('2027-01-06', 1)], '2027-01-10').square.now, 10);
+  assert.equal(score(me, [d('2027-01-10')], '2027-01-10').square.now, 9, 'today is pending, not broken');
+  assert.equal(score(me, [d('2027-01-09')], '2027-01-10').square.now, 8, 'yesterday can still be put right');
+  assert.equal(score(me, [d('2027-01-08')], '2027-01-10').square.now, 0, 'two days ago is too late') });
+test('dry streak', () => { const s = score(me, [d('2027-01-03')], '2027-01-12'); assert.deepEqual(s.dry, { now: 8, best: 8 }); assert.equal(s.dryDays, 10); assert.equal(score(me, [d('2027-01-12')], '2027-01-12').dry.now, 0) });
+test('running weeks survive the current week', () => { const s = score(me, [r('2027-01-02', 1), r('2027-01-05', 1), r('2027-01-12', 1)], '2027-01-18'); assert.deepEqual(s.weeks, { now: 3, best: 3 }); assert.equal(score(me, [r('2027-01-02', 1)], '2027-01-18').weeks.now, 0) });
+test('badges', () => { assert.deepEqual(won(score(me, [], '2027-01-01')), []); const w = won(score(me, [...Array(10).fill(0).map(() => d('2027-01-01')), r('2027-01-04', 10)], '2027-01-05')); assert.deepEqual(w, ['first', 'one5', 'one10', 'back10']); assert.equal(new Set(BADGES.map(b => b.id)).size, BADGES.length) });
+test('dry weekend waits for Sunday to finish', () => { assert.ok(!won(score(me, [], '2027-01-03')).includes('dryw')); assert.ok(won(score(me, [], '2027-01-04')).includes('dryw')) });
+test('after the year ends', () => { const s = score(me, [r('2027-05-01', 3), d('2027-12-31')], '2028-01-05'); assert.equal(s.days, 365); assert.equal(s.projected, 2000); assert.ok(won(s).includes('done')) });
+test('joining late, and back-filling', () => { const m = { id: 'a', joined: '2027-03-01' }; assert.equal(score(m, [], '2027-03-10').days, 10); assert.equal(score(m, [r('2027-02-20', 1)], '2027-03-10').days, 19) });
