@@ -4,11 +4,12 @@ export const TYPES = [ // units are typical UK measures; see the note on the Sta
   { id: 'beer', name: 'Beer', units: 2.3 }, { id: 'wine', name: 'Wine', units: 2.3 }, { id: 'spirit', name: 'Spirit', units: 1 },
   { id: 'fizz', name: 'Fizz', units: 1.5 }, { id: 'cocktail', name: 'Cocktail', units: 2 }, { id: 'cider', name: 'Cider', units: 2.6 }, { id: 'daft', name: 'Nonsense', units: 1 }];
 // What each activity earns, in metres of running per unit. Based on effort (2024 Compendium of Physical Activities):
-// running 6 mph is 9.3 METs and walking 3 mph is 3.8, so a walked km costs somewhat less than a run one: the group settled on half; casual football at 7 METs an hour is about
+// running 6 mph is 9.3 METs and walking 3 mph is 3.8, so a walked km costs somewhat less than a run one: the group settled on half; cycling at 12 mph is 8, so a ridden km costs well under half of a run one, rounded down to a third for freewheeling; casual football at 7 METs an hour is about
 // 7 km of running, less a bit for standing about; a swimmer covers about a quarter of the distance for the same effort.
 export const ACTIVITIES = [
   { id: 'run', name: 'Run', did: 'run', unit: 'km', rate: 1000, min: .1, max: 250, quick: [3, 5, 10], rule: 'Every kilometre run counts as 1 km.' },
   { id: 'walk', name: 'Walk', did: 'walk', unit: 'km', rate: 500, min: .2, max: 100, quick: [2, 4, 6], alt: { unit: 'steps', per: 1 / 1300, note: 'About 1,300 steps to a kilometre.' }, rule: '2 km walked counts as 1 km.' },
+  { id: 'cycle', name: 'Cycle', did: 'ride', unit: 'km', rate: 1000 / 3, min: .5, max: 400, quick: [9, 15, 30], rule: '3 km cycled counts as 1 km.' },
   { id: 'swim', name: 'Swim', did: 'swim', unit: 'm', rate: 4, min: 25, max: 20000, quick: [500, 1000, 1500], alt: { unit: 'lengths', per: 25, note: 'For a 25 m pool.' }, rule: '250 m swum counts as 1 km.' },
   { id: 'football', name: 'Football', did: 'of football', unit: 'min', rate: 100, min: 5, max: 300, quick: [30, 60, 90], rule: '10 minutes played counts as 1 km.' }];
 export const activityOf = e => ACTIVITIES.find(a => a.id === (e.activity || 'run')) || ACTIVITIES[0];
@@ -98,10 +99,11 @@ export const BADGES = [
   B('wk26', '26', 'Half the year', 'Active every week for 26 weeks', 26, s => s.weeks.best, wks, 'teal'),
   B('done', '27', 'All square 2027', 'Finish the year level or better', 1, s => +(s.over && s.balance >= 0 && s.runs > 0), null, 'teal'),
   B('walk1', 'walk', 'Walkies', 'Log your first walk', 1, s => s.acts.walk?.n || 0, null, 'teal'),
+  B('bike1', 'cycle', 'On Your Bike', 'Log your first ride', 1, s => s.acts.cycle?.n || 0, null, 'teal'),
   B('swim1', 'swim', 'Making a Splash', 'Log your first swim', 1, s => s.acts.swim?.n || 0, null, 'teal'),
   B('foot1', 'football', 'Sunday League', 'Log your first game of football', 1, s => s.acts.football?.n || 0, null, 'teal'),
   B('kinds3', 'x3', 'Triple Threat', 'Do three different activities', 3, s => s.kinds, v => `${v} kinds`, 'teal'),
-  B('kinds4', 'x4', 'All-Rounder', 'Run, walk, swim and football', 4, s => s.kinds, v => `${v} kinds`, 'teal'),
+  B('kinds4', 'x5', 'All-Rounder', 'Do all five activities', 5, s => s.kinds, v => `${v} kinds`, 'teal'),
   B('bar1', 'beer', 'First Round', 'Log your first drink', 1, s => s.drinks, null, 'party'),
   B('barone', 'wine', 'Just the One', 'Stop at one drink. A rare feat', 1, s => s.bar.one, null, 'party'),
   B('barfri', 'cider', 'Friday Feeling', 'A drink on a Friday', 1, s => s.bar.friday, null, 'party'),
