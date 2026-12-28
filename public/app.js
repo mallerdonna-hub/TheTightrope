@@ -85,7 +85,7 @@ const subNow = async () => canPush ? (await navigator.serviceWorker.getRegistrat
 const checkPush = () => subNow().then(s => { const was = pushed; pushed = !!s && Notification.permission === 'granted'; if (was !== pushed) draw() }).catch(() => {});
 async function pushOn() {
   try {
-    if (await Notification.requestPermission() !== 'granted') { toast('Notifications are blocked. Allow them in your phone\'s settings for this app.'); return }
+    if (await Notification.requestPermission() !== 'granted') { toast('Chrome is blocking notifications for this site. Open it in Chrome, tap the icon by the address, then Permissions.'); return }
     const reg = await navigator.serviceWorker.ready, { key } = await api('pushkey', {}), raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
     let sub = await reg.pushManager.getSubscription(); if (sub && String(new Uint8Array(sub.options.applicationServerKey || [])) !== String(raw)) { await sub.unsubscribe(); sub = null }
     sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
