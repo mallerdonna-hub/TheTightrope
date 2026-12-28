@@ -15,12 +15,12 @@ export function score(member, entries, realToday) {
   const mine = entries.filter(e => e.member === member.id && e.day >= from && e.day <= today).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.at - b.at);
   let begin = member.joined < from ? from : member.joined > today ? today : member.joined;
   if (mine.length && mine[0].day < begin) begin = mine[0].day;
-  const n = num(today) - num(begin) + 1, drinks = Array(n).fill(0), metres = Array(n).fill(0), runs = [], types = {}, week = Array(7).fill(0), months = Array(12).fill(0);
+  const n = num(today) - num(begin) + 1, drinks = Array(n).fill(0), metres = Array(n).fill(0), runs = [], top = Array(n).fill(0), types = {}, week = Array(7).fill(0), months = Array(12).fill(0);
   let units = 0;
   for (const e of mine) {
     const i = num(e.day) - num(begin);
     if (e.kind === 'drink') { drinks[i]++; types[e.type] = (types[e.type] || 0) + 1; week[weekday(e.day)]++; months[+e.day.slice(5, 7) - 1]++; units += TYPES.find(t => t.id === e.type)?.units || 0 }
-    else { metres[i] += e.metres; runs.push(e.metres) }
+    else { metres[i] += e.metres; runs.push(e.metres); top[i] = Math.max(top[i], e.metres) }
   }
   const bal = []; let run = 0; for (let i = 0; i < n; i++) bal.push(run += metres[i] - drinks[i] * 1000);
   const totalDrinks = drinks.reduce((a, b) => a + b, 0), totalM = metres.reduce((a, b) => a + b, 0), balance = run;
@@ -40,9 +40,22 @@ export function score(member, entries, realToday) {
   bal.forEach((b, i) => { low = Math.min(low, b); if (b >= 0) { comeback = Math.max(comeback, -low); low = 0 } bestBank = Math.max(bestBank, b);
     if (i >= 2 && weekday(addDays(begin, i)) === 6 && (i < n - 1 || over) && !drinks[i] && !drinks[i - 1] && !drinks[i - 2]) dryWeekend = true });
 
+  // The morning after: always for a run, never for the drinks alone.
+  const after = { n: 0, best: 0, covered: 0, sunday: 0, tab: 0 }, byWeek = {}; let bigWeek = 0, weekRuns = 0;
+  metres.forEach((m, i) => { if (!m) return; const d = addDays(begin, i), w = byWeek[weekOf(d)] ??= { m: 0, n: 0 }; bigWeek = Math.max(bigWeek, w.m += m); weekRuns = Math.max(weekRuns, ++w.n);
+    const night = i ? drinks[i - 1] : 0; if (night && weekday(d) === 6) after.sunday++; if (night < 3) return; after.n++; after.best = Math.max(after.best, top[i]); if (top[i] >= night * 1000) after.covered++ });
+  drinks.forEach((d, i) => { if (d >= 5 && metres.slice(i + 1, i + 8).reduce((a, b) => a + b, 0) >= d * 1000) after.tab++ });
+
+  // Bar badges reward having one and trying different things, never how many.
+  const bar = { one: drinks.filter((d, i) => d === 1 && (i < n - 1 || over)).length, earned: drinks.filter((d, i) => d && top[i] >= 5000).length, friday: drinks.filter((d, i) => d && weekday(addDays(begin, i)) === 4).length };
+
+  // Booby prizes: a ribbing for falling behind. No progress is shown, so there's nothing to chase.
+  const behind = Math.max(0, ...bal.map(b => -b)), wet = {}; drinks.forEach((c, i) => { if (c) wet[weekOf(addDays(begin, i))] = 1 });
+  const noJog = Object.keys(wet).filter(w => !ran.has(+w) && (+w > weekOf(begin) || !weekday(begin)) && (+w < weekOf(today) || over)).length;
+
   const left = Math.max(0, num(YEAR_END) - num(today)), ready = !warm && !over && n >= 7;
   const s = { member, begin, days: n, bal, drinksByDay: drinks, drinks: totalDrinks, metres: totalM, balance, types, week, months, units, unitsWeek: units / n * 7, square, dry, dryDays, weeks,
-    runs: runs.length, longest: Math.max(0, ...runs), comeback, bestBank, dryWeekend, over, warm, left,
+    runs: runs.length, longest: Math.max(0, ...runs), after, bar, behind, noJog, bigWeek, weekRuns, comeback, bestBank, dryWeekend, over, warm, left,
     projected: over ? balance : ready ? balance + balance / n * left : null,
     needWeek: ready && left ? Math.max(0, (totalDrinks + totalDrinks / n * left) * 1000 - totalM) / left * 7 : null };
   s.badges = BADGES.map(b => { const have = b.have(s); return { ...b, have, won: have >= b.need } });
@@ -73,5 +86,23 @@ export const BADGES = [
   B('wk4', '4', 'Regular', 'A run every week for 4 weeks', 4, s => s.weeks.best, wks, 'teal'),
   B('wk12', '12', 'Fixture', 'A run every week for 12 weeks', 12, s => s.weeks.best, wks, 'teal'),
   B('wk26', '26', 'Half the year', 'A run every week for 26 weeks', 26, s => s.weeks.best, wks, 'teal'),
-  B('done', '27', 'All square 2027', 'Finish the year level or better', 1, s => +(s.over && s.balance >= 0 && s.runs > 0), null, 'teal')
+  B('done', '27', 'All square 2027', 'Finish the year level or better', 1, s => +(s.over && s.balance >= 0 && s.runs > 0), null, 'teal'),
+  B('bar1', 'beer', 'First Round', 'Log your first drink', 1, s => s.drinks, null, 'party'),
+  B('barone', 'wine', 'Just the One', 'Stop at one drink. A rare feat', 1, s => s.bar.one, null, 'party'),
+  B('barfri', 'cider', 'Friday Feeling', 'A drink on a Friday', 1, s => s.bar.friday, null, 'party'),
+  B('barfizz', 'fizz', 'Bit Posh', 'A glass of fizz', 1, s => s.types.fizz || 0, null, 'party'),
+  B('barwon', 'cocktail', 'Earned It', 'A drink on the day of a 5 km run', 1, s => s.bar.earned, null, 'party'),
+  B('barall', 'spirit', 'The Full Menu', 'Try all six kinds by 31 December', 6, s => Object.keys(s.types).length, v => `${v} kinds`, 'party'),
+  B('owe5', 'tired', "That'll Take Some Running Off", '5 km behind. Oh dear', 5000, s => s.behind, null, 'party'),
+  B('owe15', 'tired', 'Cancel the Lie-In', '15 km behind. Shoes are by the door', 15000, s => s.behind, null, 'party'),
+  B('nojog', 'beer', 'All Grog, No Jog', 'A week with drinks and not one run', 1, s => s.noJog, null, 'party'),
+  B('am1', 'tired', 'Hair of the Jog', 'Run the morning after 3 or more drinks', 1, s => s.after.n, null, 'party'),
+  B('amsun', 'tired', 'Sunday Service', 'Run on Sunday after a Saturday night drink', 1, s => s.after.sunday, null, 'party'),
+  B('am5', 'tired', 'Sweating Pure Lager', '5 km the day after 3 or more', 5000, s => s.after.best, km, 'party'),
+  B('amall', 'tired', 'Penance Paid', 'Cover a 3+ drink night with one run the next day', 1, s => s.after.covered, null, 'party'),
+  B('amtab', 'tired', 'Settled the Tab', 'Run off a 5+ drink night within a week', 1, s => s.after.tab, null, 'party'),
+  B('am10', 'tired', 'Never Drinking Again', '10 km the day after 3 or more', 10000, s => s.after.best, km, 'party'),
+  B('crawl', 'happy', 'Pub Crawl, But Faster', 'Run on 4 days in one week', 4, s => s.weekRuns, days, 'party'),
+  B('long15', 'happy', 'The Long Way to the Bar', '15 km in one run', 15000, s => s.longest, km, 'party'),
+  B('jelly', 'happy', 'Jelly Legs, No Shots', '30 km in one week', 30000, s => s.bigWeek, km, 'party')
 ];

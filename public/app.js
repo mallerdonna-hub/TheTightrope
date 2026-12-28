@@ -1,5 +1,5 @@
 import { score, TYPES, BADGES, addDays, isWarm, YEAR_START, YEAR_END } from './score.js';
-import { mascot, scene, logo, confetti } from './brand.js';
+import { runner, mascot, scene, logo, confetti } from './brand.js';
 const $ = s => document.querySelector(s), view = $('#view'), nav = $('#nav'), dlg = $('#dlg'), toastEl = $('#toast');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
@@ -22,9 +22,9 @@ const glass = (t, s = 46) => `<svg aria-hidden="true" viewBox="0 0 48 48" width=
 const icon = (d, s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const SHOE = icon('<path d="M3 8v9h18c0-4-3-5-6-6l-4-5-2 2H3zM3 14h18"/>', 30), CROWN = '<svg class="crown" role="img" aria-label="Leader" viewBox="0 0 28 22" width="28" height="22"><path d="M3 19L1 5l7 5 6-9 6 9 7-5-2 14z" fill="#C4402C" stroke="#161D3F" stroke-width="2" stroke-linejoin="round"/></svg>', CROSS = icon('<path d="M6 6l12 12M18 6L6 18"/>', 20);
 const LANES = '<svg aria-hidden="true" viewBox="0 0 390 318" preserveAspectRatio="xMaxYMid slice"><path d="M130 330C130 190 220 120 400 120V330Z" fill="#AE3422"/><g fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"><path d="M130 330C130 190 220 120 400 120M182 330C182 222 255 168 400 168M234 330C234 254 290 216 400 216M286 330C286 286 325 264 400 264"/></g></svg>';
-const TINT = { red: '#C4402C', blue: '#2747C7', navy: '#161D3F', teal: '#16806F' };
+const TINT = { red: '#C4402C', blue: '#2747C7', navy: '#161D3F', teal: '#16806F', party: '#7A2E8E' };
 const medal = b => { const c = b.won ? TINT[b.tint] : '#ECEFF8', t = b.won ? '#fff' : '#5A6288', r = b.won ? ['#FFCB3D', '#E5AE1B'] : ['#DDE2F1', '#D0D6EA'];
-  return `<svg aria-hidden="true" viewBox="0 0 88 104" width="88" height="104"><path d="M26 60L16 100 32 92 42 102 46 66Z" fill="${r[0]}"/><path d="M62 60L72 100 56 92 46 102 42 66Z" fill="${r[1]}"/><circle cx="44" cy="42" r="40" fill="${c}"/><circle cx="44" cy="42" r="32" fill="none" stroke="${t}" stroke-width="2.5"/><text x="44" y="53" text-anchor="middle" fill="${t}" font-family="Bib,sans-serif" font-weight="800" font-size="${b.face.length > 2 ? 28 : 34}">${b.face}</text></svg>` };
+  return `<svg aria-hidden="true" viewBox="0 0 88 104" width="88" height="104"><path d="M26 60L16 100 32 92 42 102 46 66Z" fill="${r[0]}"/><path d="M62 60L72 100 56 92 46 102 42 66Z" fill="${r[1]}"/><circle cx="44" cy="42" r="40" fill="${c}"/><circle cx="44" cy="42" r="32" fill="none" stroke="${t}" stroke-width="2.5"/>${b.tint === 'party' ? `<circle cx="44" cy="42" r="31" fill="#fff"/>${GLASS[b.face] ? `<g transform="translate(18 16) scale(1.08)"${b.won ? '' : ' opacity=".4"'}><path d="${GLASS[b.face][1]}" fill="${GLASS[b.face][0]}"/><path d="${GLASS[b.face][2]}" fill="none" stroke="#161D3F" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>` : `<svg x="13" y="10" width="62" height="64" viewBox="-10 14 240 246"${b.won ? '' : ' opacity=".4"'}>${runner(b.face)}</svg>`}` : `<text x="44" y="53" text-anchor="middle" fill="${t}" font-family="Bib,sans-serif" font-weight="800" font-size="${b.face.length > 2 ? 28 : 34}">${b.face}</text>`}</svg>` };
 
 /* ---------- data: taps are saved on the phone first, then sent, so a pub with no signal is fine ---------- */
 async function api(path, body) {
@@ -139,7 +139,7 @@ function badgeScreen() {
   const s = S.me, won = s.badges.filter(b => b.won), rest = s.badges.filter(b => !b.won).sort((a, b) => b.have / b.need - a.have / a.need), c = (n, w, best) => `<div><b class="bib">${n}</b>${w}<small>Best ${best}</small></div>`;
   return `<div class="top sun"><h1>${won.length ? pl(won.length, 'badge') + ' won' : 'Badges to win'}</h1>${mascot('happy', 'peek')}<div class="g3 nums">${c(s.square.now, 'days square', s.square.best)}${c(s.weeks.now, 'weeks with a run', s.weeks.best)}${c(s.dry.now, 'dry days', s.dry.best)}</div></div>
 <div class="sec"><p class="small soft">You're square on a day if you're level or better by the end of the next one, so tonight's round can wait until tomorrow's run.${s.warm ? ' Badges won in the warm-up reset on 1 January.' : ''}</p></div>
-<div class="badges">${[...won, ...rest].map(b => `<div class="badge">${medal(b)}<b>${b.name}</b><span>${b.won || !b.show ? b.what : `${b.show(b.have).replace(/ \D+$/, '')} of ${b.show(b.need)}`}</span>${!b.won && b.show ? `<progress max="${b.need}" value="${b.have}" aria-label="${b.name} progress"></progress>` : ''}</div>`).join('')}</div>`;
+${['', 'party'].map(g => `${g ? '<div class="sec party"><h2>Big nights, bad mornings</h2><p class="small">Questionable honours for a drink or two and for running it off. Any pace counts. If you feel properly rough, give it a day.</p></div>' : ''}<div class="badges">${[...won, ...rest].filter(b => (b.tint === 'party') === !!g).map(b => `<div class="badge">${medal(b)}<b>${b.name}</b><span>${b.won || !b.show ? b.what : `${b.show(b.have).replace(/ \D+$/, '')} of ${b.show(b.need)}`}</span>${!b.won && b.show ? `<progress max="${b.need}" value="${b.have}" aria-label="${b.name} progress"></progress>` : ''}</div>`).join('')}</div>`).join('')}`;
 }
 
 /* ---------- join ---------- */
@@ -162,7 +162,8 @@ function joinScreen(back) {
 /* ---------- dialogs ---------- */
 function show(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal() }
 const close = '<button class="alt" data-act="close">Close</button>';
-function celebrate(won) { show(`<div class="win">${confetti}${medal(won[0])}<h1 id="dlgT">${won[0].name}</h1><p>${won[0].what}.${won.length > 1 ? ` You also won ${won.slice(1).map(b => b.name).join(' and ')}.` : ''}</p><button class="go" data-act="close">Nice one</button></div>`) }
+const OOPS = ['owe5', 'owe15', 'nojog'];
+function celebrate(won) { const oops = OOPS.includes(won[0].id); show(`<div class="win">${oops ? '' : confetti}${medal(won[0])}<h1 id="dlgT">${won[0].name}</h1><p>${won[0].what}.${won.length > 1 ? ` You also ${oops ? 'get' : 'won'} ${won.slice(1).map(b => b.name).join(' and ')}.` : ''}</p><button class="go" data-act="close">${oops ? 'Fair cop' : 'Nice one'}</button></div>`) }
 function runDlg() { show('<form id="rf"><h2 id="dlgT">How far did you run?</h2><label class="f">Kilometres<input id="km" inputmode="decimal" autocomplete="off" placeholder="7.4" required></label><p class="err" role="alert"></p><button class="go">Add run</button><button type="button" class="alt" data-act="close">Cancel</button></form>');
   $('#km').focus(); $('#rf').onsubmit = e => { e.preventDefault(); const v = $('#km').value.trim().replace(',', '.'), k = /^\d+(\.\d+)?$/.test(v) ? +v : NaN; if (!(k >= .1 && k <= 250)) { dlg.querySelector('.err').textContent = 'Enter a distance from 0.1 to 250 km.'; return } dlg.close(); log('run', { metres: Math.round(k * 1000) }) } }
 const link = () => `${location.origin}/#join=${server.code}`;
