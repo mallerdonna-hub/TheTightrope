@@ -3,3 +3,7 @@ node_modules
 .dev.vars
 *.keystore
 *.jks
+android/.gradle
+android/**/build
+*.aab
+*.apk
