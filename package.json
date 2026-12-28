@@ -1,1 +1,1 @@
-{"name":"your-round","private":true,"type":"module","scripts":{"test":"node --test test/score.test.mjs","dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"4.177.0"}}
+{"name":"thetightrope","private":true,"type":"module","scripts":{"test":"node --test test/score.test.mjs","dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"4.177.0"}}

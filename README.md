@@ -1,4 +1,4 @@
-# Your Round
+# The Tightrope
 
 A kilometre for every drink, all through 2027. A private app for one family, on Cloudflare Workers with its own D1 database. Nothing is shared with Mueslibasket.
 
@@ -14,7 +14,7 @@ A kilometre for every drink, all through 2027. A private app for one family, on 
 - The organiser can set a new PIN for somebody or remove them.
 
 ## Going live
-1. Create the D1 database `your-round`, put its id in `wrangler.jsonc`, and run the migration.
+1. Create the D1 database `thetightrope`, put its id in `wrangler.jsonc`, and run the migration.
 2. Connect this repo in Cloudflare (Workers Builds). Pushing to `main` then deploys. No build command is needed.
 
 ## Google Play
