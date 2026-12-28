@@ -1,5 +1,5 @@
 // Opens the app without a signal. Always prefers the live version; never touches /api/.
-const V = 'v15', FILES = ['/', '/styles.css', '/app.js', '/score.js', '/brand.js', '/manifest.webmanifest', '/icons/192.png', ...['b400', 'b600', 'b700', 'c700', 'c800'].map(f => `/fonts/${f}.woff2`)];
+const V = 'v16', FILES = ['/', '/styles.css', '/app.js', '/score.js', '/brand.js', '/manifest.webmanifest', '/icons/192.png', ...['b400', 'b600', 'b700', 'c700', 'c800'].map(f => `/fonts/${f}.woff2`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('push', e => { let m = {}; try { m = e.data.json() } catch {} e.waitUntil(self.registration.showNotification(m.title || 'Jog4UrGrog', { body: m.body || '', tag: m.tag, icon: '/icons/192.png', badge: '/icons/badge.png' })) });

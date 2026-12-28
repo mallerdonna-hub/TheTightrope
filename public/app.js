@@ -68,13 +68,14 @@ async function sync() {
 }
 const num = v => (Math.round(v * 10) / 10).toLocaleString('en-GB');
 const amountOf = (a, v) => a.id === 'swim' ? v >= 1000 ? num(v / 1000) + ' km' : num(v) + ' m' : `${num(v)} ${a.unit}`;
+const inDrinks = m => { const v = n1(m); return `${v} drink${v === '1' ? '' : 's'}` };
 const didWhat = e => { const a = activityOf(e); return `${amountOf(a, e.amount ?? e.metres / a.rate)} ${a.did}` };
 const move = (a, amount) => log('run', { activity: a.id, amount, metres: earns(a, amount) });
 function log(kind, x) {
   const before = new Set(S.me.badges.filter(b => b.won).map(b => b.id)), entry = { id: crypto.randomUUID(), kind, type: null, metres: null, day: logDay(), at: Date.now(), ...x };
   put({ op: 'add', entry: { ...entry, member: server.me } }); navigator.vibrate?.(12);
   const b = S.me.balance, stand = b < 0 ? `${n1(-b)} km to go` : b > 0 ? `${n1(b)} km in the bank` : 'All square';
-  toast(`${kind === 'drink' ? x.note || TYPES.find(t => t.id === x.type).name : didWhat(x) + (x.activity === 'run' ? '' : `, worth ${n1(x.metres)} km,`)} added. ${stand}`, 'Undo', () => undo(entry.id));
+  toast(`${kind === 'drink' ? x.note || TYPES.find(t => t.id === x.type).name : didWhat(x) + (x.activity === 'run' ? '' : `, worth ${inDrinks(x.metres)},`)} added. ${stand}`, 'Undo', () => undo(entry.id));
   const won = S.me.badges.filter(b => b.won && !before.has(b.id)); if (won.length) celebrate(won);
 }
 function undo(id) { put({ op: 'del', id }); toast('Removed') }
@@ -118,7 +119,7 @@ ${mascot(b < 0 ? 'tired' : 'happy', 'runner')}<p class="date">${say(t, { weekday
 <div class="tot"><span>${pl(s.drinks, 'drink')}</span><span>${n1(s.metres)} km earned</span></div><p class="pace">${pace}</p>
 <div class="flame"><div class="bib">${s.square.now}</div>${s.square.now === 1 ? 'day' : 'days'} square</div></div>
 <div class="sec"><div class="adds"><button data-act="adddrink">${glass('beer', 40)}Add a drink</button><button data-act="addact">${icon(ACT_ICON[picked().id], 40)}Add activity</button></div>${need}</div>
-${mine.length ? `<div class="sec"><h2>${d === t ? 'Today' : d === y ? 'Yesterday' : say(d, { weekday: 'long', day: 'numeric', month: 'long' })} so far</h2><ul class="log">${mine.map(e => { const name = e.kind === 'drink' ? esc(e.note || TYPES.find(x => x.id === e.type)?.name) : didWhat(e); return `<li>${e.kind === 'drink' ? glass(e.type, 30) : icon(ACT_ICON[activityOf(e).id], 30)}<span>${name}</span>${e.kind === 'run' && activityOf(e).id !== 'run' ? `<b class="bib plus">+${n1(e.metres)} km</b>` : ''}<button class="x" data-del="${e.id}" aria-label="Remove ${name}">${CROSS}</button></li>` }).join('')}</ul></div>` : ''}
+${mine.length ? `<div class="sec"><h2>${d === t ? 'Today' : d === y ? 'Yesterday' : say(d, { weekday: 'long', day: 'numeric', month: 'long' })} so far</h2><ul class="log">${mine.map(e => { const name = e.kind === 'drink' ? esc(e.note || TYPES.find(x => x.id === e.type)?.name) : didWhat(e); return `<li>${e.kind === 'drink' ? glass(e.type, 30) : icon(ACT_ICON[activityOf(e).id], 30)}<span>${name}</span>${e.kind === 'run' && activityOf(e).id !== 'run' ? `<b class="bib plus">= ${inDrinks(e.metres)}</b>` : ''}<button class="x" data-del="${e.id}" aria-label="Remove ${name}">${CROSS}</button></li>` }).join('')}</ul></div>` : ''}
 ${canPush && pushed === false && !store.get('nopush', false) && !s.over ? `<div class="sec"><div class="ask"><p><b>Want a Sunday round-up?</b><br>One notification a week: your balance, your damage and who's winning.</p><div class="row"><button class="go" data-act="pushon">Turn it on</button><button class="alt" data-act="nopush">No thanks</button></div></div></div>` : ''}`;
 }
 // The two pop-up sheets behind the big buttons. Tapping something adds it and closes the sheet.
@@ -127,7 +128,7 @@ function daySeg() { const t = today(), d = logDay(), y = addDays(t, -1); return 
 function openSheet(kind) {
   const act = picked(), d = logDay(), count = {}; S.all.forEach(e => { if (e.member === server.me && e.day === d && e.kind === 'drink') count[e.type] = (count[e.type] || 0) + 1 });
   show(`<div><div class="row"><h2 id="dlgT">${kind === 'drink' ? 'What are you having?' : 'What did you do?'}</h2><button class="x" data-act="close" aria-label="Close">${CROSS}</button></div>${daySeg()}${kind === 'drink' ? `<div class="g3">${TYPES.map(x => x.id === 'daft' ? `<button class="drink wide" data-k="daft" data-act="daft" aria-label="Add a nonsense drink${count.daft ? `, ${count.daft} so far` : ''}">${glass('daft')}<span><b>Nonsense</b>Heisse Oma, cherry liqueur and friends</span>${count.daft ? `<i>${count.daft}</i>` : ''}</button>` : `<button class="drink" data-k="${x.id}" data-drink="${x.id}" aria-label="Add ${x.name.toLowerCase()}${count[x.id] ? `, ${count[x.id]} so far` : ''}">${glass(x.id)}<span>${x.name}</span>${count[x.id] ? `<i>${count[x.id]}</i>` : ''}</button>`).join('')}</div>` : `<div class="acts" role="group" aria-label="Activity">${ACTIVITIES.map(a => `<button data-k="a${a.id}" data-pick="${a.id}" aria-pressed="${a === act}">${icon(ACT_ICON[a.id], 30)}${a.name}</button>`).join('')}</div>
-<div class="g4">${act.quick.map((v, i) => `<button class="runb" data-k="r${i}" data-move="${v}">${amountOf(act, v)}${act.id === 'run' ? '' : `<small>earns ${n1(earns(act, v))} km</small>`}</button>`).join('')}<button class="runb" data-k="rx" data-act="run">Other</button></div><p class="small soft">${act.rule}</p>`}</div>`); sheet = kind; dlg.classList.add('sheet');
+<div class="g4">${act.quick.map((v, i) => `<button class="runb" data-k="r${i}" data-move="${v}">${amountOf(act, v)}${act.id === 'run' ? '' : `<small>${inDrinks(earns(act, v))}</small>`}</button>`).join('')}<button class="runb" data-k="rx" data-act="run">Other</button></div><p class="small soft">${act.rule}</p>`}</div>`); sheet = kind; dlg.classList.add('sheet');
 }
 const LINE = ['#C4402C', '#2747C7', '#B87400', '#16806F', '#8A2FA0', '#161D3F', '#D0457A', '#4F577C'];
 function tableScreen() {
@@ -205,7 +206,7 @@ function runDlg() {
   const a = picked(), units = [{ unit: a.unit, per: 1 }, ...(a.alt ? [a.alt] : [])]; let u = units[store.get('unit-' + a.id, 0)] || units[0];
   show(`<form id="rf"><h2 id="dlgT">${{ run: 'How far did you run?', walk: 'How far did you walk?', cycle: 'How far did you ride?', swim: 'How far did you swim?', football: 'How long did you play?' }[a.id]}</h2>${units.length > 1 ? `<div class="seg" role="group" aria-label="Measured in">${units.map((x, i) => `<button type="button" data-u="${i}">${{ km: 'Kilometres', m: 'Metres', steps: 'Steps', lengths: 'Lengths' }[x.unit]}</button>`).join('')}</div>` : ''}<label class="f"><span id="ul"></span><input id="km" inputmode="decimal" autocomplete="off" required></label><p id="worth" class="worth" aria-live="polite"></p><p class="err" role="alert"></p><button class="go">Add it</button><button type="button" class="alt" data-act="close">Cancel</button></form>`);
   const read = () => { const v = $('#km').value.trim().replace(/,(?=\d{3}\b)/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(v) ? Math.round(+v * u.per * 100) / 100 : NaN };
-  const tell = () => { const v = read(); $('#worth').textContent = v > 0 ? `Earns ${n1(earns(a, v))} km` : u.note || a.rule };
+  const tell = () => { const v = read(); $('#worth').textContent = v > 0 ? `Pays off ${inDrinks(earns(a, v))}` : u.note || a.rule };
   const pick = () => { dlg.querySelectorAll('[data-u]').forEach((b, i) => b.setAttribute('aria-pressed', units[i] === u)); $('#ul').textContent = { km: 'Kilometres', m: 'Metres', min: 'Minutes', steps: 'Steps', lengths: 'Lengths' }[u.unit]; $('#km').placeholder = { km: '7.4', m: '800', min: '45', steps: '6,000', lengths: '30' }[u.unit]; tell() };
   dlg.querySelectorAll('[data-u]').forEach((b, i) => b.onclick = () => { u = units[i]; store.set('unit-' + a.id, i); $('#km').value = ''; pick(); $('#km').focus() }); $('#km').oninput = tell; pick(); $('#km').focus();
   $('#rf').onsubmit = e => { e.preventDefault(); const v = read(); if (!(v >= a.min && v <= a.max)) { const f = x => (Math.ceil(x / u.per * 10) / 10).toLocaleString('en-GB'); dlg.querySelector('.err').textContent = `Enter a number from ${f(a.min)} to ${f(a.max)}.`; return } dlg.close(); move(a, v) };
