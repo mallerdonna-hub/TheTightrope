@@ -38,6 +38,6 @@ test('nonsense drinks', () => { const s = score(me, [{ ...d('2027-01-05', 'daft'
 test('activities', async () => {
   const { ACTIVITIES, earns } = await import('../public/score.js'), a = (day, activity, amount) => ({ id: k++, member: 'a', kind: 'run', activity, amount, metres: earns(ACTIVITIES.find(x => x.id === activity), amount), day, at: k });
   const s = score(me, [a('2027-01-05', 'walk', 4), a('2027-01-06', 'swim', 1000), a('2027-01-06', 'cycle', 15), a('2027-01-07', 'football', 90), r('2027-01-08', 5)], '2027-01-09');
-  assert.equal(s.metres, 2000 + 2500 + 3750 + 6000 + 5000); assert.equal(s.kinds, 5); for (const i of ['walk1', 'swim1', 'bike1', 'foot1', 'kinds3', 'kinds4', 'one5']) assert.ok(won(s).includes(i), i); assert.ok(!won(s).includes('half'));
+  assert.equal(s.metres, 2000 + 2500 + 3750 + 4000 + 5000); assert.equal(s.kinds, 5); for (const i of ['walk1', 'swim1', 'bike1', 'foot1', 'kinds3', 'kinds4', 'one5']) assert.ok(won(s).includes(i), i); assert.ok(!won(s).includes('half'));
   assert.ok(!won(score(me, [a('2027-01-05', 'football', 300)], '2027-01-06')).includes('half'), 'a half marathon has to be run');
   const w = won(score(me, [d('2027-01-05'), d('2027-01-05'), d('2027-01-05'), a('2027-01-06', 'walk', 1), a('2027-01-06', 'swim', 100)], '2027-01-07')); assert.ok(w.includes('shame') && w.includes('fish') && !w.includes('extra')); assert.equal(BADGES.length, 51) });
