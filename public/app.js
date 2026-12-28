@@ -1,4 +1,5 @@
 import { score, TYPES, BADGES, addDays, isWarm, YEAR_START, YEAR_END } from './score.js';
+import { mascot, scene, logo, confetti } from './brand.js';
 const $ = s => document.querySelector(s), view = $('#view'), nav = $('#nav'), dlg = $('#dlg'), toastEl = $('#toast');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} } };
@@ -19,9 +20,8 @@ const GLASS = {
 };
 const glass = (t, s = 46) => `<svg aria-hidden="true" viewBox="0 0 48 48" width="${s}" height="${s}"><path d="${GLASS[t][1]}" fill="${GLASS[t][0]}"/><path d="${GLASS[t][2]}" fill="none" stroke="#161D3F" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 const icon = (d, s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const SHOE = icon('<path d="M3 8v9h18c0-4-3-5-6-6l-4-5-2 2H3zM3 14h18"/>', 30), CROSS = icon('<path d="M6 6l12 12M18 6L6 18"/>', 20);
+const SHOE = icon('<path d="M3 8v9h18c0-4-3-5-6-6l-4-5-2 2H3zM3 14h18"/>', 30), CROWN = '<svg class="crown" role="img" aria-label="Leader" viewBox="0 0 28 22" width="28" height="22"><path d="M3 19L1 5l7 5 6-9 6 9 7-5-2 14z" fill="#C4402C" stroke="#161D3F" stroke-width="2" stroke-linejoin="round"/></svg>', CROSS = icon('<path d="M6 6l12 12M18 6L6 18"/>', 20);
 const LANES = '<svg aria-hidden="true" viewBox="0 0 390 318" preserveAspectRatio="xMaxYMid slice"><path d="M130 330C130 190 220 120 400 120V330Z" fill="#AE3422"/><g fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="3"><path d="M130 330C130 190 220 120 400 120M182 330C182 222 255 168 400 168M234 330C234 254 290 216 400 216M286 330C286 286 325 264 400 264"/></g></svg>';
-const PINT = '<svg role="img" aria-label="A full pint glass standing on a running track" viewBox="0 0 390 380" preserveAspectRatio="xMidYMid slice"><path d="M0 236C120 196 270 196 390 236V380H0Z" fill="#AE3422"/><g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="4"><path d="M0 236C120 196 270 196 390 236M0 286C120 246 270 246 390 286M0 336C120 296 270 296 390 336"/></g><path d="M150 316L330 338 250 356 146 326Z" fill="#7F2214"/><path d="M128 60H262L246 326H144Z" fill="#FFCB3D"/><path d="M212 60H262L246 326H206Z" fill="#E9A81C"/><path d="M122 38C122 22 142 16 154 24 164 8 190 10 196 22 210 10 234 14 240 28 256 22 270 32 266 48L262 86H128Z" fill="#fff"/><path d="M122 38L140 330H250L268 38" fill="none" stroke="#161D3F" stroke-width="7" stroke-linejoin="round"/><path d="M150 104L158 292" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-opacity=".7"/></svg>';
 const TINT = { red: '#C4402C', blue: '#2747C7', navy: '#161D3F', teal: '#16806F' };
 const medal = b => { const c = b.won ? TINT[b.tint] : '#ECEFF8', t = b.won ? '#fff' : '#5A6288', r = b.won ? ['#FFCB3D', '#E5AE1B'] : ['#DDE2F1', '#D0D6EA'];
   return `<svg aria-hidden="true" viewBox="0 0 88 104" width="88" height="104"><path d="M26 60L16 100 32 92 42 102 46 66Z" fill="${r[0]}"/><path d="M62 60L72 100 56 92 46 102 42 66Z" fill="${r[1]}"/><circle cx="44" cy="42" r="40" fill="${c}"/><circle cx="44" cy="42" r="32" fill="none" stroke="${t}" stroke-width="2.5"/><text x="44" y="53" text-anchor="middle" fill="${t}" font-family="Bib,sans-serif" font-weight="800" font-size="${b.face.length > 2 ? 28 : 34}">${b.face}</text></svg>` };
@@ -75,7 +75,7 @@ let tt; function toast(msg, label, fn) { clearTimeout(tt); toastEl.innerHTML = `
 const TABS = [['today', 'Today', '<path d="M12 5v14M5 12h14"/>'], ['table', 'Table', '<path d="M4 20v-7M12 20V5M20 20V10"/>'], ['stats', 'Stats', '<path d="M3 17l6-6 4 4 8-9"/>'], ['badges', 'Badges', '<circle cx="12" cy="9" r="6"/><path d="M8 14l-2 8 6-3 6 3-2-8"/>']];
 let drawn = '';
 function draw() {
-  if (!server) { view.innerHTML = '<div class="boot"></div>'; nav.hidden = true; return }
+  if (!server) { view.innerHTML = `<div class="boot">${mascot('happy')}${logo}</div>`; nav.hidden = true; return }
   if (!S) { nav.hidden = true; if (drawn !== 'join') { drawn = 'join'; joinScreen() } return }
   const keep = drawn === tab, y = scrollY, sx = view.querySelector('.scroll')?.scrollLeft, f = keep && view.contains(document.activeElement) ? document.activeElement.dataset.k : null; drawn = tab;
   view.innerHTML = { today: todayScreen, table: tableScreen, stats: statsScreen, badges: badgeScreen }[tab]();
@@ -87,8 +87,8 @@ function todayScreen() {
   const mine = S.all.filter(e => e.member === server.me && e.day === d).sort((a, c) => c.at - a.at), count = {}; mine.forEach(e => e.kind === 'drink' && (count[e.type] = (count[e.type] || 0) + 1));
   const pace = s.warm ? `Warm-up. The count starts from zero on ${say(YEAR_START, { weekday: 'long', day: 'numeric', month: 'long' })}.` : s.over ? 'That\'s 2027 done.' : s.projected == null ? 'Your year-end forecast starts after 7 days.' : `On pace to finish ${Math.abs(s.projected) < 500 ? 'all square' : n1(Math.round(Math.abs(s.projected) / 1000) * 1000) + ' km ' + (s.projected > 0 ? 'ahead' : 'behind')}`;
   const need = s.projected < -500 && s.needWeek ? `<p class="soft">Run about ${n1(s.needWeek)} km a week from here to finish the year square at your current pace of drinks.</p>` : '';
-  return `<div class="top red hero">${LANES}<div class="row"><b>${say(t, { weekday: 'long', day: 'numeric', month: 'long' })}</b><button class="me" data-act="settings" aria-label="${esc(s.member.name)}, settings and invites">${esc(s.member.name)}</button></div>
-<div class="big"><b class="bib${big.length > 3 ? ' long' : ''}">${big}</b><span class="bib">km</span></div><h1>${b > 0 ? 'in the bank' : b < 0 ? 'to run' : 'All square'}</h1>
+  return `<div class="top red hero">${LANES}<div class="row">${logo}<button class="me" data-act="settings" aria-label="${esc(s.member.name)}, settings and invites">${esc(s.member.name)}</button></div>
+${mascot(b < 0 ? 'tired' : 'happy', 'runner')}<p class="date">${say(t, { weekday: 'long', day: 'numeric', month: 'long' })}</p><div class="big"><b class="bib${big.length > 3 ? ' long' : ''}">${big}</b><span class="bib">km</span></div><h1>${b > 0 ? 'in the bank' : b < 0 ? 'to run' : 'All square'}</h1>
 <div class="tot"><span>${pl(s.drinks, 'drink')}</span><span>${n1(s.metres)} km run</span></div><p class="pace">${pace}</p>
 <div class="flame"><div class="bib">${s.square.now}</div>${s.square.now === 1 ? 'day' : 'days'} square</div></div>
 <div class="sec"><div class="seg" role="group" aria-label="Which day"><button data-k="d0" data-day="${t}" aria-pressed="${d === t}">Today</button><button data-k="d1" data-day="${y}" aria-pressed="${d === y}">Yesterday</button><label class="${d !== t && d !== y ? 'on' : ''}">${d !== t && d !== y ? say(d, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Other day'}<input id="date" type="date" aria-label="Other day" min="${isWarm(t) ? '2026-12-01' : YEAR_START}" max="${t > YEAR_END ? YEAR_END : t}" value="${d}"></label></div></div>
@@ -103,8 +103,8 @@ function tableScreen() {
   const title = P.length < 2 ? 'Just you so far' : gap < (mode === 'streak' ? 1 : 50) ? 'Level at the top' : `${esc(P[0].member.name)} leads by ${mode === 'streak' ? pl(gap, 'day') : n1(gap) + ' km'}`;
   let last = null, pos = 0;
   return `<div class="top red"><h1>${title}</h1><div class="seg" role="group" aria-label="Rank by">${['balance', 'distance', 'streak'].map(m => `<button data-k="${m}" data-mode="${m}" aria-pressed="${m === mode}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div></div>
-<ol class="lanes">${P.map((p, i) => { const v = M[0](p); if (v !== last) pos = i + 1; last = v; return `<li><button data-k="p${p.member.id}" data-person="${p.member.id}"><span class="bib pos">${pos}</span><span class="nm"><b>${esc(p.member.name)}</b><span class="small">${n1(p.metres)} km run, ${pl(p.drinks, 'drink')}</span></span><span class="bib">${M[1](p)}</span></button></li>` }).join('')}</ol>
-${P.length < 2 ? `<div class="sec"><p>Send the invite link to your friends and they'll show up here.</p><button class="go" data-act="invite">Invite friends</button></div>` : ''}
+<ol class="lanes">${P.map((p, i) => { const v = M[0](p); if (v !== last) pos = i + 1; last = v; return `<li><button data-k="p${p.member.id}" data-person="${p.member.id}"><span class="bib pos">${pos}</span><span class="nm"><b>${esc(p.member.name)}${pos === 1 && P.length > 1 && v > 0 ? CROWN : ''}</b><span class="small">${n1(p.metres)} km run, ${pl(p.drinks, 'drink')}</span></span><span class="bib">${M[1](p)}</span></button></li>` }).join('')}</ol>
+${P.length < 2 ? `<div class="sec solo">${mascot('happy')}<p>Send the invite link to your friends and they'll show up here.</p><button class="go" data-act="invite">Invite friends</button></div>` : ''}
 <div class="sec">${race()}</div>`;
 }
 function race() {
@@ -130,30 +130,30 @@ function statsScreen() {
   const btn = (id, label, on) => `<button data-k="w${id}" data-who="${id}" aria-pressed="${on}">${label}</button>`;
   return `<div class="top night"><div class="scroll" role="group" aria-label="Whose stats">${btn(server.me, 'Me', mine)}${S.people.filter(p => p !== S.me).map(p => btn(p.member.id, esc(p.member.name), P[0] === p && !all)).join('')}${S.people.length > 1 ? btn('all', 'Everyone', all) : ''}</div><h1>${title}</h1>
 <div class="g3 nums"><div><b class="bib">${drinks.toLocaleString('en-GB')}</b>${drinks === 1 ? 'drink' : 'drinks'}</div><div><b class="bib">${all ? n1(metres) : P[0].dryDays}</b>${all ? 'km run' : 'dry days so far'}</div><div><b class="bib">${uw == null ? '–' : Math.round(uw)}</b>units a week${all ? ' each' : ''}, about</div></div></div>
-${drinks ? `<div class="sec"><h2>What ${mine ? 'you drink' : all ? 'everyone drinks' : name + ' drinks'}</h2>${types.filter(t => t.n).map(t => `<div class="bar"><span>${t.name}</span><span><span style="width:${t.n / top.n * 100}%;background:${GLASS[t.id][0]}"></span></span><span class="bib">${t.n}</span></div>`).join('')}</div>
+${drinks ? `<div class="sec"><h2>What ${mine ? 'you drink' : all ? 'everyone drinks' : name + ' drinks'}</h2>${types.filter(t => t.n).map(t => `<div class="bar">${glass(t.id, 30)}<span>${t.name}</span><span><span style="width:${t.n / top.n * 100}%;background:${GLASS[t.id][0]}"></span></span><span class="bib">${t.n}</span></div>`).join('')}</div>
 <div class="sec"><h2>${tie ? 'Drinks by day' : `${full[hiD]} is the big day`}</h2>${bars(D, wk, hiW)}</div>${P[0].warm ? '' : `<div class="sec"><h2>Drinks by month</h2>${bars([...names], mo, hiM)}</div>`}` : `<div class="sec"><p>${mine ? 'Tap a glass on the Today screen and your stats build up here.' : 'Stats build up here once drinks are logged.'}</p></div>`}
 <div class="sec"><h2>Running</h2><div class="g3 nums"><div><b class="bib">${runs}</b>${runs === 1 ? 'run' : 'runs'}</div><div><b class="bib">${runs ? n1(metres / runs) : '–'}</b>km average</div><div><b class="bib">${runs ? n1(Math.max(...P.map(p => p.longest))) : '–'}</b>km longest</div></div></div>
 <div class="sec"><p class="small soft">Units are an estimate: a pint of 4% beer or 4.5% cider, a 175ml glass of 13% wine, a single 25ml spirit, 125ml of fizz, or a two-shot cocktail. The NHS advises no more than 14 units a week, spread over several days.</p></div>`;
 }
 function badgeScreen() {
   const s = S.me, won = s.badges.filter(b => b.won), rest = s.badges.filter(b => !b.won).sort((a, b) => b.have / b.need - a.have / a.need), c = (n, w, best) => `<div><b class="bib">${n}</b>${w}<small>Best ${best}</small></div>`;
-  return `<div class="top sun"><h1>${won.length ? pl(won.length, 'badge') + ' won' : 'Badges to win'}</h1><div class="g3 nums">${c(s.square.now, 'days square', s.square.best)}${c(s.weeks.now, 'weeks with a run', s.weeks.best)}${c(s.dry.now, 'dry days', s.dry.best)}</div></div>
+  return `<div class="top sun"><h1>${won.length ? pl(won.length, 'badge') + ' won' : 'Badges to win'}</h1>${mascot('happy', 'peek')}<div class="g3 nums">${c(s.square.now, 'days square', s.square.best)}${c(s.weeks.now, 'weeks with a run', s.weeks.best)}${c(s.dry.now, 'dry days', s.dry.best)}</div></div>
 <div class="sec"><p class="small soft">You're square on a day if you're level or better by the end of the next one, so tonight's round can wait until tomorrow's run.${s.warm ? ' Badges won in the warm-up reset on 1 January.' : ''}</p></div>
 <div class="badges">${[...won, ...rest].map(b => `<div class="badge">${medal(b)}<b>${b.name}</b><span>${b.won || !b.show ? b.what : `${b.show(b.have).replace(/ \D+$/, '')} of ${b.show(b.need)}`}</span>${!b.won && b.show ? `<progress max="${b.need}" value="${b.have}" aria-label="${b.name} progress"></progress>` : ''}</div>`).join('')}</div>`;
 }
 
 /* ---------- join ---------- */
 function joinScreen(back) {
-  const code = store.get('invite', null), fresh = server.started === false, pad = h => `<div class="join">${PINT}${h}</div>`;
-  if (server.offline) { view.innerHTML = pad('<div class="pad"><h1>Jog4Grog</h1><p>Can\'t reach the internet. Check your signal and try again.</p><button class="go" data-act="retry">Try again</button></div>'); return }
-  if (!fresh && !code) { view.innerHTML = pad('<div class="pad"><h1>Jog4Grog</h1><p>Open the invite link your friends sent you, or paste it here.</p><form id="paste"><label class="f">Invite link<input id="link" autocomplete="off" required></label><p class="err" role="alert"></p><button class="go">Carry on</button></form></div>'); $('#paste').style.padding = 0;
+  const code = store.get('invite', null), fresh = server.started === false, pad = h => `<div class="join">${scene}${h}</div>`;
+  if (server.offline) { view.innerHTML = pad('<div class="pad"><h1>${logo}</h1><p>Can\'t reach the internet. Check your signal and try again.</p><button class="go" data-act="retry">Try again</button></div>'); return }
+  if (!fresh && !code) { view.innerHTML = pad('<div class="pad"><h1>${logo}</h1><p>Open the invite link your friends sent you, or paste it here.</p><form id="paste"><label class="f">Invite link<input id="link" autocomplete="off" required></label><p class="err" role="alert"></p><button class="go">Carry on</button></form></div>'); $('#paste').style.padding = 0;
     $('#paste').onsubmit = e => { e.preventDefault(); const c = $('#link').value.match(/([0-9a-f]{20})\s*$/)?.[1]; if (!c) { view.querySelector('.err').textContent = 'That doesn\'t look like an invite link.'; return } store.set('invite', c); joinScreen() }; return }
   const enter = async (path, body, b, err) => { b.disabled = true; err.textContent = '';
     try { await api(path, { code, ...body }); queue = []; store.set('queue', null); tab = 'today'; server = await api('state'); store.set('state', server); store.set('invite', server.code); document.activeElement?.blur(); merge(); draw(); if (fresh) inviteDlg() }
     catch (x) { err.textContent = x.status ? x.message : 'Can\'t reach the internet. Try again.'; if (x.status === 403) store.set('invite', null); b.disabled = false } };
   if (back) { view.innerHTML = pad(`<div class="pad"><h1>Which one's you?</h1><p class="err" role="alert"></p>${back.map(m => `<button class="go" data-m="${esc(m.id)}">${esc(m.name)}</button>`).join('')}<button class="alt" id="swap">I'm new here</button></div>`);
     $('#swap').onclick = () => joinScreen(); view.querySelectorAll('[data-m]').forEach(b => b.onclick = () => enter('signin', { member: b.dataset.m }, b, view.querySelector('.err'))); return }
-  view.innerHTML = pad(`<form id="join"><h1>Jog4Grog</h1><p>Every drink costs you a kilometre. Finish 2027 all square, or better.</p><label class="f">Your name<input id="name" maxlength="20" autocomplete="nickname" required></label><p class="err" role="alert"></p><button class="go">${fresh ? 'Start the group' : 'Join the group'}</button>${fresh ? '' : '<button type="button" class="alt" id="swap">I\'ve joined before</button>'}</form>`);
+  view.innerHTML = pad(`<form id="join"><h1>${logo}</h1><p>Every drink costs you a kilometre. Finish 2027 all square, or better.</p><label class="f">Your name<input id="name" maxlength="20" autocomplete="nickname" required></label><p class="err" role="alert"></p><button class="go">${fresh ? 'Start the group' : 'Join the group'}</button>${fresh ? '' : '<button type="button" class="alt" id="swap">I\'ve joined before</button>'}</form>`);
   const err = view.querySelector('.err');
   $('#swap')?.addEventListener('click', async () => { try { joinScreen((await api('names', { code })).members) } catch (x) { err.textContent = x.status ? x.message : 'Can\'t reach the internet. Try again.' } });
   $('#join').onsubmit = e => { e.preventDefault(); enter(fresh ? 'start' : 'join', { name: $('#name').value }, view.querySelector('.go'), err) };
@@ -162,7 +162,7 @@ function joinScreen(back) {
 /* ---------- dialogs ---------- */
 function show(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal() }
 const close = '<button class="alt" data-act="close">Close</button>';
-function celebrate(won) { show(`<div class="win">${medal(won[0])}<h1 id="dlgT">${won[0].name}</h1><p>${won[0].what}.${won.length > 1 ? ` You also won ${won.slice(1).map(b => b.name).join(' and ')}.` : ''}</p><button class="go" data-act="close">Nice one</button></div>`) }
+function celebrate(won) { show(`<div class="win">${confetti}${medal(won[0])}<h1 id="dlgT">${won[0].name}</h1><p>${won[0].what}.${won.length > 1 ? ` You also won ${won.slice(1).map(b => b.name).join(' and ')}.` : ''}</p><button class="go" data-act="close">Nice one</button></div>`) }
 function runDlg() { show('<form id="rf"><h2 id="dlgT">How far did you run?</h2><label class="f">Kilometres<input id="km" inputmode="decimal" autocomplete="off" placeholder="7.4" required></label><p class="err" role="alert"></p><button class="go">Add run</button><button type="button" class="alt" data-act="close">Cancel</button></form>');
   $('#km').focus(); $('#rf').onsubmit = e => { e.preventDefault(); const v = $('#km').value.trim().replace(',', '.'), k = /^\d+(\.\d+)?$/.test(v) ? +v : NaN; if (!(k >= .1 && k <= 250)) { dlg.querySelector('.err').textContent = 'Enter a distance from 0.1 to 250 km.'; return } dlg.close(); log('run', { metres: Math.round(k * 1000) }) } }
 const link = () => `${location.origin}/#join=${server.code}`;
