@@ -29,8 +29,9 @@ test('morning-after badges need the run, not just the night', () => {
 test('bar badges', () => {
   assert.deepEqual(won(score(me, [d('2027-01-04')], '2027-01-04')), ['dryw', 'bar1'], 'just the one waits for the day to finish');
   assert.deepEqual(won(score(me, [d('2027-01-04')], '2027-01-05')).filter(i => /^bar/.test(i)), ['bar1', 'barone']);
-  const all = won(score(me, [...['beer', 'wine', 'spirit', 'fizz', 'cocktail', 'cider'].map(t => d('2027-01-08', t)), r('2027-01-08', 5)], '2027-01-09')); for (const i of ['barall', 'barfizz', 'barfri', 'barwon']) assert.ok(all.includes(i), i); assert.ok(!all.includes('barone')) });
+  const all = won(score(me, [...['beer', 'wine', 'spirit', 'fizz', 'cocktail', 'cider', 'daft'].map(t => d('2027-01-08', t)), r('2027-01-08', 5)], '2027-01-09')); for (const i of ['barall', 'barfizz', 'barfri', 'barwon']) assert.ok(all.includes(i), i); assert.ok(!all.includes('barone')) });
 test('booby prizes', () => {
   const four = Array(4).fill(0).map(() => d('2027-01-05')); assert.ok(!won(score(me, four, '2027-01-07')).some(i => /^owe|nojog/.test(i)), 'the week is not over yet');
   const s = won(score(me, [...four, d('2027-01-06')], '2027-01-11')); assert.ok(s.includes('owe5') && s.includes('nojog') && !s.includes('owe15'));
   assert.ok(!won(score(me, [d('2027-01-05'), r('2027-01-06', 1)], '2027-01-11')).includes('nojog')) });
+test('nonsense drinks', () => { const s = score(me, [{ ...d('2027-01-05', 'daft'), note: 'Heisse Oma' }, d('2027-01-05', 'daft')], '2027-01-05'); assert.equal(s.balance, -2000); assert.deepEqual(s.nonsense, { 'Heisse Oma': 1, 'Something daft': 1 }); assert.ok(won(s).includes('baroma') && won(s).includes('bardaft')) });

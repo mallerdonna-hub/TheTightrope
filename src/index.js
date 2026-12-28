@@ -1,7 +1,7 @@
 // The API. Screens are static files in public/. The member always comes from the session cookie, never from the request.
 import { cleanSub, keys, send } from './push.js';
 import { weekly } from './weekly.js';
-const TYPES = ['beer', 'wine', 'spirit', 'fizz', 'cocktail', 'cider'];
+const TYPES = ['beer', 'wine', 'spirit', 'fizz', 'cocktail', 'cider', 'daft'];
 const FIRST = '2026-12-01', LAST = '2027-12-31', MAX_MEMBERS = 30;
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -68,12 +68,12 @@ const open = {
 };
 const own = {
   async add(b, env, me) {
-    const { id, kind, type, day } = b, metres = Math.round(Number(b.metres));
+    const { id, kind, type, day } = b, note = kind === 'drink' && type === 'daft' && b.note ? String(b.note).replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24) || null : null, metres = Math.round(Number(b.metres));
     if (!/^[0-9a-f-]{36}$/.test(id ?? '')) throw new Bad('Bad entry.');
     if (!isDay(day) || day < FIRST || day > LAST || day > utcDay(1)) throw new Bad('That day can\'t be logged.');
     if (kind === 'drink' ? !TYPES.includes(type) : kind !== 'run' || !(metres >= 100 && metres <= 250000)) throw new Bad('Runs can be from 0.1 to 250 km.');
-    const r = await env.DB.prepare('INSERT INTO entries (id,member,kind,type,metres,day,at) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM entries WHERE member=? AND day=?) < 60 ON CONFLICT DO NOTHING')
-      .bind(id, me.id, kind, kind === 'drink' ? type : null, kind === 'run' ? metres : null, day, Date.now(), me.id, day).run();
+    const r = await env.DB.prepare('INSERT INTO entries (id,member,kind,type,metres,day,at,note) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM entries WHERE member=? AND day=?) < 60 ON CONFLICT DO NOTHING')
+      .bind(id, me.id, kind, kind === 'drink' ? type : null, kind === 'run' ? metres : null, day, Date.now(), note, me.id, day).run();
     if (!r.meta.changes && !await env.DB.prepare('SELECT 1 FROM entries WHERE id=? AND member=?').bind(id, me.id).first()) throw new Bad('That day is full.');
     return json({ ok: true });
   },
@@ -105,7 +105,7 @@ export default {
       if (req.method === 'GET' && what === 'state') {
         const code = await setting(env, 'code');
         if (!me) return json({ me: null, started: !!code });
-        const [m, e] = await env.DB.batch([env.DB.prepare('SELECT id,name,organiser,joined FROM members ORDER BY created'), env.DB.prepare('SELECT id,member,kind,type,metres,day,at FROM entries ORDER BY day,at')]);
+        const [m, e] = await env.DB.batch([env.DB.prepare('SELECT id,name,organiser,joined FROM members ORDER BY created'), env.DB.prepare('SELECT id,member,kind,type,metres,day,at,note FROM entries ORDER BY day,at')]);
         return json({ me: me.id, organiser: !!me.organiser, code, members: m.results, entries: e.results });
       }
       if (req.method !== 'POST') throw new Bad('Not found', 404);

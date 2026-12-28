@@ -2,7 +2,7 @@
 export const YEAR_START = '2027-01-01', YEAR_END = '2027-12-31', WARM_START = '2026-12-01';
 export const TYPES = [ // units are typical UK measures; see the note on the Stats screen
   { id: 'beer', name: 'Beer', units: 2.3 }, { id: 'wine', name: 'Wine', units: 2.3 }, { id: 'spirit', name: 'Spirit', units: 1 },
-  { id: 'fizz', name: 'Fizz', units: 1.5 }, { id: 'cocktail', name: 'Cocktail', units: 2 }, { id: 'cider', name: 'Cider', units: 2.6 }];
+  { id: 'fizz', name: 'Fizz', units: 1.5 }, { id: 'cocktail', name: 'Cocktail', units: 2 }, { id: 'cider', name: 'Cider', units: 2.6 }, { id: 'daft', name: 'Nonsense', units: 1 }];
 const num = d => Math.round(Date.parse(d) / 864e5);
 export const dayOf = n => new Date(n * 864e5).toISOString().slice(0, 10);
 export const addDays = (d, n) => dayOf(num(d) + n);
@@ -15,11 +15,11 @@ export function score(member, entries, realToday) {
   const mine = entries.filter(e => e.member === member.id && e.day >= from && e.day <= today).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.at - b.at);
   let begin = member.joined < from ? from : member.joined > today ? today : member.joined;
   if (mine.length && mine[0].day < begin) begin = mine[0].day;
-  const n = num(today) - num(begin) + 1, drinks = Array(n).fill(0), metres = Array(n).fill(0), runs = [], top = Array(n).fill(0), types = {}, week = Array(7).fill(0), months = Array(12).fill(0);
+  const n = num(today) - num(begin) + 1, drinks = Array(n).fill(0), metres = Array(n).fill(0), runs = [], nonsense = {}, top = Array(n).fill(0), types = {}, week = Array(7).fill(0), months = Array(12).fill(0);
   let units = 0;
   for (const e of mine) {
     const i = num(e.day) - num(begin);
-    if (e.kind === 'drink') { drinks[i]++; types[e.type] = (types[e.type] || 0) + 1; week[weekday(e.day)]++; months[+e.day.slice(5, 7) - 1]++; units += TYPES.find(t => t.id === e.type)?.units || 0 }
+    if (e.kind === 'drink') { drinks[i]++; types[e.type] = (types[e.type] || 0) + 1; if (e.type === 'daft') { const k = e.note || 'Something daft'; nonsense[k] = (nonsense[k] || 0) + 1 } week[weekday(e.day)]++; months[+e.day.slice(5, 7) - 1]++; units += TYPES.find(t => t.id === e.type)?.units || 0 }
     else { metres[i] += e.metres; runs.push(e.metres); top[i] = Math.max(top[i], e.metres) }
   }
   const bal = []; let run = 0; for (let i = 0; i < n; i++) bal.push(run += metres[i] - drinks[i] * 1000);
@@ -54,7 +54,7 @@ export function score(member, entries, realToday) {
   const noJog = Object.keys(wet).filter(w => !ran.has(+w) && (+w > weekOf(begin) || !weekday(begin)) && (+w < weekOf(today) || over)).length;
 
   const left = Math.max(0, num(YEAR_END) - num(today)), ready = !warm && !over && n >= 7;
-  const s = { member, begin, days: n, bal, drinksByDay: drinks, drinks: totalDrinks, metres: totalM, balance, types, week, months, units, unitsWeek: units / n * 7, square, dry, dryDays, weeks,
+  const s = { member, begin, days: n, bal, drinksByDay: drinks, drinks: totalDrinks, metres: totalM, balance, types, nonsense, week, months, units, unitsWeek: units / n * 7, square, dry, dryDays, weeks,
     runs: runs.length, longest: Math.max(0, ...runs), after, bar, behind, noJog, bigWeek, weekRuns, comeback, bestBank, dryWeekend, over, warm, left,
     projected: over ? balance : ready ? balance + balance / n * left : null,
     needWeek: ready && left ? Math.max(0, (totalDrinks + totalDrinks / n * left) * 1000 - totalM) / left * 7 : null };
@@ -92,7 +92,9 @@ export const BADGES = [
   B('barfri', 'cider', 'Friday Feeling', 'A drink on a Friday', 1, s => s.bar.friday, null, 'party'),
   B('barfizz', 'fizz', 'Bit Posh', 'A glass of fizz', 1, s => s.types.fizz || 0, null, 'party'),
   B('barwon', 'cocktail', 'Earned It', 'A drink on the day of a 5 km run', 1, s => s.bar.earned, null, 'party'),
-  B('barall', 'spirit', 'The Full Menu', 'Try all six kinds by 31 December', 6, s => Object.keys(s.types).length, v => `${v} kinds`, 'party'),
+  B('barall', 'spirit', 'The Full Menu', 'Try all seven kinds by 31 December', 7, s => Object.keys(s.types).length, v => `${v} kinds`, 'party'),
+  B('bardaft', 'daft', 'Utter Nonsense', 'A drink nobody else would order', 1, s => s.types.daft || 0, null, 'party'),
+  B('baroma', 'daft', 'Hot Granny', 'A Heisse Oma. Danke, Oma', 1, s => s.nonsense['Heisse Oma'] || 0, null, 'party'),
   B('owe5', 'tired', "That'll Take Some Running Off", '5 km behind. Oh dear', 5000, s => s.behind, null, 'party'),
   B('owe15', 'tired', 'Cancel the Lie-In', '15 km behind. Shoes are by the door', 15000, s => s.behind, null, 'party'),
   B('nojog', 'beer', 'All Grog, No Jog', 'A week with drinks and not one run', 1, s => s.noJog, null, 'party'),
