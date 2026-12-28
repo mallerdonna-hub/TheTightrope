@@ -1,4 +1,6 @@
 // The API. Screens are static files in public/. The member always comes from the session cookie, never from the request.
+import { cleanSub, keys, send } from './push.js';
+import { weekly } from './weekly.js';
 const TYPES = ['beer', 'wine', 'spirit', 'fizz', 'cocktail', 'cider'];
 const FIRST = '2026-12-01', LAST = '2027-12-31', MAX_MEMBERS = 30;
 const enc = new TextEncoder();
@@ -42,7 +44,7 @@ async function checkCode(env, code) {
 async function removeMember(env, id) {
   const D = env.DB;
   await D.batch([
-    D.prepare('DELETE FROM entries WHERE member=?').bind(id), D.prepare('DELETE FROM sessions WHERE member=?').bind(id), D.prepare('DELETE FROM members WHERE id=?').bind(id),
+    D.prepare('DELETE FROM entries WHERE member=?').bind(id), D.prepare('DELETE FROM sessions WHERE member=?').bind(id), D.prepare('DELETE FROM push_subs WHERE member=?').bind(id), D.prepare('DELETE FROM members WHERE id=?').bind(id),
     D.prepare('UPDATE members SET organiser=1 WHERE id=(SELECT id FROM members ORDER BY created LIMIT 1) AND NOT EXISTS (SELECT 1 FROM members WHERE organiser=1)'),
     D.prepare('DELETE FROM settings WHERE NOT EXISTS (SELECT 1 FROM members)')
   ]);
@@ -76,12 +78,21 @@ const own = {
     return json({ ok: true });
   },
   async del(b, env, me) { await env.DB.prepare('DELETE FROM entries WHERE id=? AND member=?').bind(String(b.id), me.id).run(); return json({ ok: true }) },
+  async pushkey(b, env) { return json({ key: (await keys(env)).pub }) },
+  async pushon(b, env, me) {
+    let s; try { s = cleanSub(b.sub) } catch (e) { throw new Bad(e.message) }
+    await env.DB.prepare('INSERT INTO push_subs (endpoint,member,p256dh,auth,created) VALUES (?,?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET member=excluded.member, p256dh=excluded.p256dh, auth=excluded.auth').bind(s.endpoint, me.id, s.p256dh, s.auth, Date.now()).run();
+    await env.DB.prepare('DELETE FROM push_subs WHERE member=? AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE member=? ORDER BY created DESC LIMIT 5)').bind(me.id, me.id).run();
+    return json({ ok: await send(env, s, { title: 'You\'re on the list', body: 'Your round-up lands on Sundays at half past six.', tag: 'weekly' }) });
+  },
+  async pushoff(b, env, me) { await env.DB.prepare('DELETE FROM push_subs WHERE endpoint=? AND member=?').bind(String(b.endpoint), me.id).run(); return json({ ok: true }) },
   async signout(b, env, me) { await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(me.token).run(); return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) }) },
   async leave(b, env, me) { await removeMember(env, me.id); return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) }) },
   async remove(b, env, me) { if (!me.organiser) throw new Bad('Only the organiser can do that.', 403); if (b.member === me.id) throw new Bad('Use "Delete my account" for yourself.'); await removeMember(env, String(b.member)); return json({ ok: true }) }
 };
 
 export default {
+  async scheduled(event, env) { await weekly(env, event.scheduledTime) },
   async fetch(req, env) {
     const url = new URL(req.url), path = url.pathname;
     try {

@@ -71,6 +71,22 @@ function log(kind, x) {
 function undo(id) { put({ op: 'del', id }); toast('Removed') }
 let tt; function toast(msg, label, fn) { clearTimeout(tt); toastEl.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${label}</button>` : ''}`; toastEl.classList.add('on'); const b = toastEl.querySelector('button'); if (b) b.onclick = () => { toastEl.classList.remove('on'); fn() }; tt = setTimeout(() => toastEl.classList.remove('on'), 5000) }
 
+/* ---------- Sunday round-up ---------- */
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; let pushed = null;
+const subNow = async () => canPush ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null;
+const checkPush = () => subNow().then(s => { const was = pushed; pushed = !!s && Notification.permission === 'granted'; if (was !== pushed) draw() }).catch(() => {});
+async function pushOn() {
+  try {
+    if (await Notification.requestPermission() !== 'granted') { toast('Notifications are blocked. Allow them in your phone\'s settings for this app.'); return }
+    const reg = await navigator.serviceWorker.ready, { key } = await api('pushkey', {}), raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription(); if (sub && String(new Uint8Array(sub.options.applicationServerKey || [])) !== String(raw)) { await sub.unsubscribe(); sub = null }
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+    await api('pushon', { sub: sub.toJSON() }); pushed = true; toast('Sunday round-up is on')
+  } catch (e) { toast(e.status ? e.message : 'Couldn\'t turn it on. Check your signal and try again.') }
+  if (dlg.open) dlg.close(); draw();
+}
+async function pushOff(quiet) { try { const s = await subNow(); if (s) { await api('pushoff', { endpoint: s.endpoint }); await s.unsubscribe() } pushed = false; if (!quiet) toast('Sunday round-up is off') } catch (e) { if (!quiet) toast('Couldn\'t turn it off. Check your signal and try again.') } if (!quiet) { if (dlg.open) dlg.close(); draw() } }
+
 /* ---------- screens ---------- */
 const TABS = [['today', 'Today', '<path d="M12 5v14M5 12h14"/>'], ['table', 'Table', '<path d="M4 20v-7M12 20V5M20 20V10"/>'], ['stats', 'Stats', '<path d="M3 17l6-6 4 4 8-9"/>'], ['badges', 'Badges', '<circle cx="12" cy="9" r="6"/><path d="M8 14l-2 8 6-3 6 3-2-8"/>']];
 let drawn = '';
@@ -91,7 +107,7 @@ function todayScreen() {
 ${mascot(b < 0 ? 'tired' : 'happy', 'runner')}<p class="date">${say(t, { weekday: 'long', day: 'numeric', month: 'long' })}</p><div class="big"><b class="bib${big.length > 3 ? ' long' : ''}">${big}</b><span class="bib">km</span></div><h1>${b > 0 ? 'in the bank' : b < 0 ? 'to run' : 'All square'}</h1>
 <div class="tot"><span>${pl(s.drinks, 'drink')}</span><span>${n1(s.metres)} km run</span></div><p class="pace">${pace}</p>
 <div class="flame"><div class="bib">${s.square.now}</div>${s.square.now === 1 ? 'day' : 'days'} square</div></div>
-<div class="sec"><div class="seg" role="group" aria-label="Which day"><button data-k="d0" data-day="${t}" aria-pressed="${d === t}">Today</button><button data-k="d1" data-day="${y}" aria-pressed="${d === y}">Yesterday</button><label class="${d !== t && d !== y ? 'on' : ''}">${d !== t && d !== y ? say(d, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Other day'}<input id="date" type="date" aria-label="Other day" min="${isWarm(t) ? '2026-12-01' : YEAR_START}" max="${t > YEAR_END ? YEAR_END : t}" value="${d}"></label></div></div>
+${canPush && pushed === false && !store.get('nopush', false) && !s.over ? `<div class="sec"><div class="ask"><p><b>Want a Sunday round-up?</b><br>One notification a week: your balance, your damage and who's winning.</p><div class="row"><button class="go" data-act="pushon">Turn it on</button><button class="alt" data-act="nopush">No thanks</button></div></div></div>` : ''}<div class="sec"><div class="seg" role="group" aria-label="Which day"><button data-k="d0" data-day="${t}" aria-pressed="${d === t}">Today</button><button data-k="d1" data-day="${y}" aria-pressed="${d === y}">Yesterday</button><label class="${d !== t && d !== y ? 'on' : ''}">${d !== t && d !== y ? say(d, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Other day'}<input id="date" type="date" aria-label="Other day" min="${isWarm(t) ? '2026-12-01' : YEAR_START}" max="${t > YEAR_END ? YEAR_END : t}" value="${d}"></label></div></div>
 <div class="sec"><div class="row"><h2>Had a drink?</h2><span class="small">Tap once to add it</span></div><div class="g3">${TYPES.map(x => `<button class="drink" data-k="${x.id}" data-drink="${x.id}" aria-label="Add ${x.name.toLowerCase()}${count[x.id] ? `, ${count[x.id]} so far` : ''}">${glass(x.id)}<span>${x.name}</span>${count[x.id] ? `<i>${count[x.id]}</i>` : ''}</button>`).join('')}</div></div>
 <div class="sec"><h2>Been for a run?</h2><div class="g4">${[3, 5, 10].map(k => `<button class="runb" data-k="r${k}" data-run="${k * 1000}">${k} km</button>`).join('')}<button class="runb" data-k="rx" data-act="run">Other</button></div>${need}</div>
 ${mine.length ? `<div class="sec"><h2>${d === t ? 'Today' : d === y ? 'Yesterday' : say(d, { weekday: 'long', day: 'numeric', month: 'long' })} so far</h2><ul class="log">${mine.map(e => { const name = e.kind === 'drink' ? TYPES.find(x => x.id === e.type)?.name : n1(e.metres) + ' km run'; return `<li>${e.kind === 'drink' ? glass(e.type, 30) : SHOE}<span>${name}</span><button class="x" data-del="${e.id}" aria-label="Remove ${name}">${CROSS}</button></li>` }).join('')}</ul></div>` : ''}`;
@@ -168,15 +184,15 @@ function runDlg() { show('<form id="rf"><h2 id="dlgT">How far did you run?</h2><
   $('#km').focus(); $('#rf').onsubmit = e => { e.preventDefault(); const v = $('#km').value.trim().replace(',', '.'), k = /^\d+(\.\d+)?$/.test(v) ? +v : NaN; if (!(k >= .1 && k <= 250)) { dlg.querySelector('.err').textContent = 'Enter a distance from 0.1 to 250 km.'; return } dlg.close(); log('run', { metres: Math.round(k * 1000) }) } }
 const link = () => `${location.origin}/#join=${server.code}`;
 function inviteDlg() { show(`<div><h2 id="dlgT">Invite friends</h2><p>Send this link to everyone who's in. They type their name, and that's it. Only share it with people you trust, as anyone with the link can get in.</p><label class="f">Invite link<input id="inv" readonly value="${esc(link())}"></label><button class="go" data-act="share">${navigator.share ? 'Send link' : 'Copy link'}</button>${close}</div>`) }
-function settings() { const o = server.organiser; show(`<div><h2 id="dlgT">${esc(S.me.member.name)}</h2><button class="go" data-act="invite">Invite friends</button><button class="alt" data-act="signout">Sign out</button></div>
+function settings() { const o = server.organiser; show(`<div><h2 id="dlgT">${esc(S.me.member.name)}</h2><button class="go" data-act="invite">Invite friends</button>${canPush ? `<button class="alt" data-act="${pushed ? 'pushoff' : 'pushon'}">Turn Sunday round-up ${pushed ? 'off' : 'on'}</button>` : ''}<button class="alt" data-act="signout">Sign out</button></div>
 ${o && S.people.length > 1 ? `<div><h2>Friends</h2><div>${S.people.filter(p => p !== S.me).map(p => `<div class="person"><span>${esc(p.member.name)}</span><button class="warn" data-act="remove" data-id="${p.member.id}">Remove</button></div>`).join('')}</div></div>` : ''}
 <div><button class="warn" data-act="leave">Delete my account</button><a class="small soft" style="text-align:center" href="/privacy.html">Privacy</a>${close}</div>`) }
 function ask(title, text, yes, fn) { show(`<div><h2 id="dlgT">${esc(title)}</h2><p>${esc(text)}</p><p class="err" role="alert"></p><button class="go" id="yes">${yes}</button><button class="alt" data-act="close">Cancel</button></div>`); $('#yes').onclick = async () => { $('#yes').disabled = true; try { await fn() } catch (e) { dlg.querySelector('.err').textContent = e.status ? e.message : 'Can\'t reach the internet. Try again.'; $('#yes').disabled = false } } }
 function gone() { queue = []; store.set('queue', null); store.set('state', null); server = null; S = null; drawn = ''; dlg.close(); draw(); sync() }
 const ACT = {
-  close: () => dlg.close(), run: runDlg, settings, invite: inviteDlg, retry: () => { server = null; drawn = ''; draw(); sync() },
+  close: () => dlg.close(), pushon: () => pushOn(), pushoff: () => pushOff(), nopush: () => { store.set('nopush', true); draw() }, run: runDlg, settings, invite: inviteDlg, retry: () => { server = null; drawn = ''; draw(); sync() },
   async share() { try { if (navigator.share) await navigator.share({ title: 'Jog4Grog', text: 'A kilometre for every drink in 2027. Join in:', url: link() }); else { await navigator.clipboard.writeText(link()); toast('Link copied'); dlg.close() } } catch (e) { if (e.name !== 'AbortError') $('#inv')?.select() } },
-  signout: () => ask('Sign out?', queue.length ? 'Some of your taps haven\'t been sent yet and will be lost. Get a signal first if you can.' : 'To get back in, open the invite link and tap your name.', 'Sign out', async () => { await api('signout', {}); gone() }),
+  signout: () => ask('Sign out?', queue.length ? 'Some of your taps haven\'t been sent yet and will be lost. Get a signal first if you can.' : 'To get back in, open the invite link and tap your name.', 'Sign out', async () => { await pushOff(true); await api('signout', {}); gone() }),
   leave: () => ask('Delete your account?', 'This removes you and everything you\'ve logged, for good.', 'Delete everything', async () => { await api('leave', {}); store.set('invite', null); gone() }),
   remove: id => { const p = S.people.find(x => x.member.id === id); ask(`Remove ${p.member.name}?`, 'This deletes everything they\'ve logged, for good.', 'Remove', async () => { await api('remove', { member: id }); dlg.close(); sync() }) }
 };
@@ -188,5 +204,5 @@ addEventListener('click', e => {
 addEventListener('change', e => { if (e.target.id !== 'date') return; const i = e.target, v = i.value; i.blur(); if (v && v >= i.min && v <= i.max) day = v === today() ? null : v; draw() });
 const wake = () => { if (document.hidden) return; if (today() !== lastToday) { lastToday = today(); day = null; merge(); draw() } sync() };
 document.addEventListener('visibilitychange', wake); addEventListener('online', wake); setInterval(wake, 60000);
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(checkPush, () => {});
 merge(); draw(); sync();
