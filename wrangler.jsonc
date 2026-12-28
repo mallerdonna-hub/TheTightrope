@@ -1,7 +1,7 @@
 {
   "name": "thetightrope", "main": "src/index.js", "compatibility_date": "2026-12-01", "keep_vars": true, "workers_dev": true, "preview_urls": false,
   // Links the Google Play app to this site, so it opens without a browser bar. Public information: the fingerprints of Play's app signing keys.
-  "vars": { "ANDROID_PACKAGE": "dev.workers.mallerdonna.thetightrope", "ANDROID_SHA256": "66:79:8F:29:EF:2B:45:28:BC:5C:04:54:3E:42:E9:62:43:C1:34:76:35:42:E3:C1:91:98:C7:B6:AF:14:C8:4D,36:85:D3:6E:EC:79:3A:90:A9:52:2B:44:16:81:F1:8B:A6:7B:45:39:63:78:2F:60:BE:DC:64:2A:CC:49:E2:A9" },
+  "vars": { "ANDROID_PACKAGE": "dev.workers.mallerdonna.thetightrope", "ANDROID_SHA256": "66:79:8F:29:EF:2B:45:28:BC:5C:04:54:3E:42:E9:62:43:C1:34:76:35:42:E3:C1:91:98:C7:B6:AF:14:C8:4D,36:85:D3:6E:EC:79:3A:90:A9:52:2B:44:16:81:F1:8B:A6:7B:45:39:63:78:2F:60:BE:DC:64:2A:CC:49:E2:A9,C7:18:83:C3:B4:3E:5E:FF:1B:61:06:6F:BF:FD:BE:4F:B1:07:DA:8F:35:0F:EF:D2:BE:C1:8E:DD:4C:21:60:51" },
   "triggers": { "crons": ["30 17,18 * * SUN"] }, // the Sunday round-up; src/weekly.js picks whichever is 18:30 in the UK
   "observability": { "enabled": true },
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/.well-known/*"] },
