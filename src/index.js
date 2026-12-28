@@ -1,19 +1,14 @@
 // The API. Screens are static files in public/. The member always comes from the session cookie, never from the request.
 const TYPES = ['beer', 'wine', 'spirit', 'fizz', 'cocktail', 'cider'];
-const FIRST = '2026-12-01', LAST = '2027-12-31', LOCK_MS = 15 * 60e3, MAX_FAILS = 5, MAX_MEMBERS = 30;
+const FIRST = '2026-12-01', LAST = '2027-12-31', MAX_MEMBERS = 30;
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const rand = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 class Bad extends Error { constructor(msg, status = 400) { super(msg); this.status = status } }
 
-async function pinHash(pin, salt) {
-  const k = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 10000 }, k, 256));
-}
 const same = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0 };
 const cleanName = v => { const s = String(v ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim(); if (!s || s.length > 20) throw new Bad('Enter a name of up to 20 characters.'); return s };
-const cleanPin = v => { if (!/^\d{4}$/.test(v ?? '')) throw new Bad('Your PIN needs to be 4 digits.'); return v };
 const isDay = d => /^\d{4}-\d\d-\d\d$/.test(d ?? '') && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 const utcDay = (plus = 0) => new Date(Date.now() + plus * 864e5).toISOString().slice(0, 10);
 
@@ -34,9 +29,9 @@ async function signedIn(env, member) {
   return json({ ok: true }, 200, { 'set-cookie': cookie(t, 34560000) });
 }
 async function addMember(env, b, organiser) {
-  const name = cleanName(b.name), pin = cleanPin(b.pin), id = rand(8), salt = rand(16);
-  const r = await env.DB.prepare('INSERT INTO members (id,name,salt,pin,organiser,joined,created) SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM members) < ? ON CONFLICT DO NOTHING')
-    .bind(id, name, salt, await pinHash(pin, salt), organiser ? 1 : 0, utcDay(), Date.now(), MAX_MEMBERS).run();
+  const name = cleanName(b.name), id = rand(8);
+  const r = await env.DB.prepare('INSERT INTO members (id,name,organiser,joined,created) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM members) < ? ON CONFLICT DO NOTHING')
+    .bind(id, name, organiser ? 1 : 0, utcDay(), Date.now(), MAX_MEMBERS).run();
   if (!r.meta.changes) throw new Bad('Somebody is already using that name. If it\'s you, choose "I\'ve joined before".', 409);
   return id;
 }
@@ -55,27 +50,18 @@ async function removeMember(env, id) {
 
 const open = {
   async start(b, env) {
-    cleanName(b.name); cleanPin(b.pin);
+    cleanName(b.name);
     const r = await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('code',?) ON CONFLICT DO NOTHING").bind(rand(10)).run();
     if (!r.meta.changes) throw new Bad('This app already has its family. Ask for the invite link.', 409);
     return signedIn(env, await addMember(env, b, true));
   },
   async join(b, env) { await checkCode(env, b.code); return signedIn(env, await addMember(env, b, false)) },
+  // No PINs: anyone with the invite link can carry on as anyone in the family.
+  async names(b, env) { await checkCode(env, b.code); return json({ members: (await env.DB.prepare('SELECT id, name FROM members ORDER BY created').all()).results }) },
   async signin(b, env) {
     await checkCode(env, b.code);
-    const name = cleanName(b.name), pin = cleanPin(b.pin), now = Date.now();
-    const m = await env.DB.prepare('SELECT * FROM members WHERE name=?').bind(name).first();
-    if (!m) throw new Bad('Nobody has joined with that name.', 404);
-    if (m.locked > now) throw new Bad('Too many wrong PINs. Try again in 15 minutes.', 429);
-    // Count the attempt before checking it, so several at once can't slip past the limit.
-    const n = await env.DB.prepare('UPDATE members SET fails=fails+1, locked=CASE WHEN fails+1>=? THEN ? ELSE 0 END WHERE id=? AND locked<=? RETURNING fails').bind(MAX_FAILS, now + LOCK_MS, m.id, now).first('fails');
-    if (n == null) throw new Bad('Too many wrong PINs. Try again in 15 minutes.', 429);
-    if (!same(await pinHash(pin, m.salt), m.pin)) {
-      if (n >= MAX_FAILS) await env.DB.prepare('UPDATE members SET fails=0 WHERE id=?').bind(m.id).run();
-      throw new Bad('That PIN isn\'t right.', 403);
-    }
-    await env.DB.prepare('UPDATE members SET fails=0, locked=0 WHERE id=?').bind(m.id).run();
-    return signedIn(env, m.id);
+    if (!await env.DB.prepare('SELECT 1 FROM members WHERE id=?').bind(String(b.member)).first()) throw new Bad('That person has been removed.', 404);
+    return signedIn(env, String(b.member));
   }
 };
 const own = {
@@ -92,14 +78,7 @@ const own = {
   async del(b, env, me) { await env.DB.prepare('DELETE FROM entries WHERE id=? AND member=?').bind(String(b.id), me.id).run(); return json({ ok: true }) },
   async signout(b, env, me) { await env.DB.prepare('DELETE FROM sessions WHERE token=?').bind(me.token).run(); return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) }) },
   async leave(b, env, me) { await removeMember(env, me.id); return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) }) },
-  async remove(b, env, me) { if (!me.organiser) throw new Bad('Only the organiser can do that.', 403); if (b.member === me.id) throw new Bad('Use "Delete my account" for yourself.'); await removeMember(env, String(b.member)); return json({ ok: true }) },
-  async pin(b, env, me) { // your own, or anyone's if you're the organiser
-    const id = b.member ? String(b.member) : me.id; if (id !== me.id && !me.organiser) throw new Bad('Only the organiser can do that.', 403);
-    const salt = rand(16);
-    await env.DB.prepare('UPDATE members SET salt=?, pin=?, fails=0, locked=0 WHERE id=?').bind(salt, await pinHash(cleanPin(b.pin), salt), id).run();
-    await env.DB.prepare('DELETE FROM sessions WHERE member=? AND token<>?').bind(id, me.token).run();
-    return json({ ok: true });
-  }
+  async remove(b, env, me) { if (!me.organiser) throw new Bad('Only the organiser can do that.', 403); if (b.member === me.id) throw new Bad('Use "Delete my account" for yourself.'); await removeMember(env, String(b.member)); return json({ ok: true }) }
 };
 
 export default {

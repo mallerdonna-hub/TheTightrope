@@ -1,0 +1,4 @@
+ALTER TABLE members DROP COLUMN salt;
+ALTER TABLE members DROP COLUMN pin;
+ALTER TABLE members DROP COLUMN fails;
+ALTER TABLE members DROP COLUMN locked;
