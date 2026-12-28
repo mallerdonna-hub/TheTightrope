@@ -17,6 +17,6 @@ test('sent once, on Sunday at half past six, summer and winter', async () => {
   assert.equal(await at('2027-01-10T18:30:00Z'), 0, 'never twice'); assert.equal(await at('2027-07-04T18:30:00Z'), 0); assert.equal(await at('2027-07-04T17:30:00Z'), 1); assert.equal(london(Date.parse('2027-07-04T17:30:00Z')).hour, 18) });
 test('what it says', () => {
   const M = [{ id: 'a', name: 'Rob', joined: '2027-01-01' }, { id: 'b', name: 'Dad', joined: '2027-01-01' }], e = (member, day, x) => ({ member, day, at: 1, ...x }), dr = { kind: 'drink', type: 'beer' }, E = [e('a', '2027-01-08', dr), e('a', '2027-01-08', dr), e('b', '2027-01-05', { kind: 'run', metres: 5000 })];
-  assert.deepEqual(roundup('a', M, E, '2027-01-10'), { title: '2 km to run', body: 'This week: 2 drinks, 0 km run. All grog, no jog. Dad leads the table, 7 km ahead of you.' });
-  assert.deepEqual(roundup('b', M, E, '2027-01-10'), { title: '5 km in the bank', body: 'This week: 0 drinks, 5 km run. Halo polished. You lead the table by 7 km.' });
+  assert.deepEqual(roundup('a', M, E, '2027-01-10'), { title: '2 km to go', body: 'This week: 2 drinks, 0 km earned. All grog, no jog. Dad leads the table, 7 km ahead of you.' });
+  assert.deepEqual(roundup('b', M, E, '2027-01-10'), { title: '5 km in the bank', body: 'This week: 0 drinks, 5 km earned. Halo polished. You lead the table by 7 km.' });
   assert.equal(roundup('a', [M[0]], [], '2027-01-10').body, 'Nothing logged this week. Saintly, or forgetful?') });

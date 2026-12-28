@@ -35,3 +35,9 @@ test('booby prizes', () => {
   const s = won(score(me, [...four, d('2027-01-06')], '2027-01-11')); assert.ok(s.includes('owe5') && s.includes('nojog') && !s.includes('owe15'));
   assert.ok(!won(score(me, [d('2027-01-05'), r('2027-01-06', 1)], '2027-01-11')).includes('nojog')) });
 test('nonsense drinks', () => { const s = score(me, [{ ...d('2027-01-05', 'daft'), note: 'Heisse Oma' }, d('2027-01-05', 'daft')], '2027-01-05'); assert.equal(s.balance, -2000); assert.deepEqual(s.nonsense, { 'Heisse Oma': 1, 'Something daft': 1 }); assert.ok(won(s).includes('baroma') && won(s).includes('bardaft')) });
+test('activities', async () => {
+  const { ACTIVITIES, earns } = await import('../public/score.js'), a = (day, activity, amount) => ({ id: k++, member: 'a', kind: 'run', activity, amount, metres: earns(ACTIVITIES.find(x => x.id === activity), amount), day, at: k });
+  const s = score(me, [a('2027-01-05', 'walk', 3), a('2027-01-06', 'swim', 1000), a('2027-01-07', 'football', 90), r('2027-01-08', 5)], '2027-01-09');
+  assert.equal(s.metres, 2000 + 4000 + 9000 + 5000); assert.equal(s.kinds, 4); for (const i of ['walk1', 'swim1', 'foot1', 'kinds3', 'kinds4', 'one5']) assert.ok(won(s).includes(i), i); assert.ok(!won(s).includes('half'));
+  assert.ok(!won(score(me, [a('2027-01-05', 'football', 300)], '2027-01-06')).includes('half'), 'a half marathon has to be run');
+  const w = won(score(me, [d('2027-01-05'), d('2027-01-05'), d('2027-01-05'), a('2027-01-06', 'walk', 1), a('2027-01-06', 'swim', 100)], '2027-01-07')); assert.ok(w.includes('shame') && w.includes('fish') && !w.includes('extra')); assert.equal(BADGES.length, 50) });

@@ -6,10 +6,10 @@ export function london(ms) { const p = Object.fromEntries(new Intl.DateTimeForma
 export function roundup(id, members, entries, today) {
   const P = members.map(m => score(m, entries, today)), me = P.find(p => p.member.id === id), b = Math.round(me.balance / 100) * 100;
   const week = entries.filter(e => e.member === id && e.day > addDays(today, -7) && e.day <= today && e.day >= me.begin), d = week.filter(e => e.kind === 'drink').length, m = week.reduce((a, e) => a + (e.metres || 0), 0);
-  const quip = !d && !m ? 'Nothing logged this week. Saintly, or forgetful?' : `This week: ${d} drink${d === 1 ? '' : 's'}, ${km(m)} run. ${!d ? 'Halo polished.' : !m ? 'All grog, no jog.' : m >= d * 1000 ? 'Smugness earned.' : 'That\'ll take some running off.'}`;
+  const quip = !d && !m ? 'Nothing logged this week. Saintly, or forgetful?' : `This week: ${d} drink${d === 1 ? '' : 's'}, ${km(m)} earned. ${!d ? 'Halo polished.' : !m ? 'All grog, no jog.' : m >= d * 1000 ? 'Smugness earned.' : 'That\'ll take some working off.'}`;
   const top = [...P].sort((a, c) => c.balance - a.balance), gap = P.length > 1 ? top[0].balance - top[1].balance : 0;
   const table = P.length < 2 ? '' : gap < 50 ? ' It\'s level at the top of the table.' : top[0] === me ? ` You lead the table by ${km(gap)}.` : ` ${top[0].member.name} leads the table, ${km(top[0].balance - me.balance)} ahead of you.`;
-  return { title: b > 0 ? `${km(b)} in the bank` : b < 0 ? `${km(-b)} to run` : 'All square', body: quip + table };
+  return { title: b > 0 ? `${km(b)} in the bank` : b < 0 ? `${km(-b)} to go` : 'All square', body: quip + table };
 }
 export async function weekly(env, ms, call) {
   const t = london(ms); if (t.weekday !== 'Sun' || t.hour !== 18 || t.day > '2028-01-02') return 0; // the clock runs in UTC, so it's set for both summer and winter time
