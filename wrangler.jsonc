@@ -2,6 +2,5 @@
   "name": "thetightrope", "main": "src/index.js", "compatibility_date": "2026-12-01", "keep_vars": true, "workers_dev": true, "preview_urls": false,
   "observability": { "enabled": true },
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/.well-known/*"] },
-  // database_id is filled in when the database is created on Cloudflare
-  "d1_databases": [{ "binding": "DB", "database_name": "thetightrope", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "thetightrope", "database_id": "57099e0f-80ce-4e46-8bcc-03aa118d08d0", "migrations_dir": "migrations" }]
 }
