@@ -7,7 +7,7 @@ export const TYPES = [ // units are typical UK measures; see the note on the Sta
 // 1.5 km walked, 2.5 km cycled, 250 m swum or 9 minutes of football. The group chose to be stricter than that, football most of all, so running leads.
 export const ACTIVITIES = [
   { id: 'run', name: 'Run', did: 'run', unit: 'km', rate: 1000, min: .1, max: 250, quick: [3, 5, 10], rule: 'Every kilometre run counts as 1 km.' },
-  { id: 'walk', name: 'Walk', did: 'walk', unit: 'km', rate: 500, min: .2, max: 100, quick: [2, 4, 6], alt: { unit: 'steps', per: 1 / 1300, note: 'About 1,300 steps to a kilometre.' }, rule: '2 km walked counts as 1 km.' },
+  { id: 'walk', name: 'Walk', did: 'walk', unit: 'km', rate: 1000 / 3, min: .2, max: 100, quick: [3, 6, 9], alt: { unit: 'steps', per: 1 / 1300, note: 'About 1,300 steps to a kilometre.' }, rule: '3 km walked counts as 1 km.' },
   { id: 'cycle', name: 'Cycle', did: 'ride', unit: 'km', rate: 250, min: .5, max: 400, quick: [8, 20, 40], rule: '4 km cycled counts as 1 km.' },
   { id: 'swim', name: 'Swim', did: 'swim', unit: 'm', rate: 2.5, min: 25, max: 20000, quick: [400, 800, 1600], alt: { unit: 'lengths', per: 25, note: 'For a 25 m pool.' }, rule: '400 m swum counts as 1 km.' },
   { id: 'football', name: 'Football', did: 'of football', unit: 'min', rate: 4000 / 90, min: 5, max: 300, quick: [45, 60, 90], rule: '90 minutes played counts as 4 km.' }];
