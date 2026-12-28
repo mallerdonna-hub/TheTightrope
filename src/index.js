@@ -37,7 +37,7 @@ async function addMember(env, b, organiser) {
 }
 async function checkCode(env, code) {
   const c = await setting(env, 'code');
-  if (!c || !same(String(code ?? ''), c)) throw new Bad('That invite link isn\'t valid. Ask your family for a new one.', 403);
+  if (!c || !same(String(code ?? ''), c)) throw new Bad('That invite link isn\'t valid. Ask your friends for a new one.', 403);
 }
 async function removeMember(env, id) {
   const D = env.DB;
@@ -52,11 +52,11 @@ const open = {
   async start(b, env) {
     cleanName(b.name);
     const r = await env.DB.prepare("INSERT INTO settings (key,value) VALUES ('code',?) ON CONFLICT DO NOTHING").bind(rand(10)).run();
-    if (!r.meta.changes) throw new Bad('This app already has its family. Ask for the invite link.', 409);
+    if (!r.meta.changes) throw new Bad('This app already has its group. Ask for the invite link.', 409);
     return signedIn(env, await addMember(env, b, true));
   },
   async join(b, env) { await checkCode(env, b.code); return signedIn(env, await addMember(env, b, false)) },
-  // No PINs: anyone with the invite link can carry on as anyone in the family.
+  // No PINs: anyone with the invite link can carry on as anyone in the group.
   async names(b, env) { await checkCode(env, b.code); return json({ members: (await env.DB.prepare('SELECT id, name FROM members ORDER BY created').all()).results }) },
   async signin(b, env) {
     await checkCode(env, b.code);

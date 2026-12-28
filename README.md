@@ -1,6 +1,6 @@
 # The Tightrope
 
-A kilometre for every drink, all through 2027. A private app for one family, on Cloudflare Workers with its own D1 database. Nothing is shared with Mueslibasket.
+A kilometre for every drink, all through 2027. A private app for one group of friends, on Cloudflare Workers with its own D1 database. Nothing is shared with Mueslibasket.
 
 - `public/`: the screens. `score.js` holds every sum (balance, streaks, badges, forecasts); `npm test` checks it.
 - `src/index.js`: joining, PINs and saving. People can only add or delete their own entries.
@@ -10,8 +10,8 @@ A kilometre for every drink, all through 2027. A private app for one family, on 
 - Any drink costs 1 km. Balance is kilometres run less drinks.
 - A day is square if you're level or better by the end of the next day.
 - Anything logged before 1 January 2027 is a warm-up and doesn't count. Forecasts start after 7 days.
-- The first person to open the live app starts the family and becomes organiser. Everyone else needs the invite link.
-- No PINs, by choice: anyone with the invite link can join, or carry on as anyone in the family. The organiser can remove people.
+- The first person to open the live app starts the group and becomes organiser. Everyone else needs the invite link.
+- No PINs, by choice: anyone with the invite link can join, or carry on as anyone in the group. The organiser can remove people.
 
 ## Going live
 1. Create the D1 database `thetightrope`, put its id in `wrangler.jsonc`, and run the migration.
