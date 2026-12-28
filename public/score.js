@@ -8,7 +8,7 @@ export const TYPES = [ // units are typical UK measures; see the note on the Sta
 export const ACTIVITIES = [
   { id: 'run', name: 'Run', did: 'run', unit: 'km', rate: 1000, min: .1, max: 250, quick: [3, 5, 10], rule: 'Every kilometre run counts as 1 km.' },
   { id: 'walk', name: 'Walk', did: 'walk', unit: 'km', rate: 1000 / 3, min: .2, max: 100, quick: [3, 6, 9], alt: { unit: 'steps', per: 1 / 1300, note: 'About 1,300 steps to a kilometre.' }, rule: '3 km walked counts as 1 km.' },
-  { id: 'cycle', name: 'Cycle', did: 'ride', unit: 'km', rate: 250, min: .5, max: 400, quick: [8, 20, 40], rule: '4 km cycled counts as 1 km.' },
+  { id: 'cycle', name: 'Cycle', did: 'ride', unit: 'km', rate: 200, min: .5, max: 400, quick: [10, 20, 40], rule: '5 km cycled counts as 1 km.' },
   { id: 'swim', name: 'Swim', did: 'swim', unit: 'm', rate: 2.5, min: 25, max: 20000, quick: [400, 800, 1600], alt: { unit: 'lengths', per: 25, note: 'For a 25 m pool.' }, rule: '400 m swum counts as 1 km.' },
   { id: 'football', name: 'Football', did: 'of football', unit: 'min', rate: 4000 / 90, min: 5, max: 300, quick: [45, 60, 90], rule: '90 minutes played counts as 4 km.' }];
 export const activityOf = e => ACTIVITIES.find(a => a.id === (e.activity || 'run')) || ACTIVITIES[0];
