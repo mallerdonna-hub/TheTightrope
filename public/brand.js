@@ -1,4 +1,4 @@
-// The Jog4UrGrog mascot and logo. Used by the app, and by tools that draw the icon and share picture.
+// The Jog4Grog mascot and logo. Used by the app, and by tools that draw the icon and share picture.
 const I = '#161D3F', R = '#C4402C', Y = '#FFCB3D';
 const shoe = t => `<g transform="${t}"><path d="M-9-9H9L25 1C31 5 29 12 23 12H-9Z" fill="#fff" stroke="${I}" stroke-width="5" stroke-linejoin="round"/><path d="M1 1l7-5M8 5l7-5" stroke="${R}" stroke-width="3.5" stroke-linecap="round"/></g>`;
 const FACE = {
@@ -16,5 +16,5 @@ export const runner = (mood = 'happy', extra = '') => `<g fill="none" stroke-lin
 export const mascot = (mood, cls = '') => `<svg class="${cls}" aria-hidden="true" viewBox="-10 14 240 246">${runner(mood)}</svg>`;
 export const track = (w, h, y) => `<path d="M0 ${y}C${w * .3} ${y - 40} ${w * .7} ${y - 40} ${w} ${y}V${h}H0Z" fill="#AE3422"/><path d="${[0, 48, 96].map(d => `M0 ${y + d}C${w * .3} ${y + d - 40} ${w * .7} ${y + d - 40} ${w} ${y + d}`).join('')}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4"/>`;
 export const scene = `<svg aria-hidden="true" viewBox="0 0 390 330" preserveAspectRatio="xMidYMid slice">${track(390, 330, 236)}<ellipse cx="200" cy="292" rx="92" ry="10" fill="#7F2214"/><g transform="translate(76 26) scale(1.04)">${runner('happy')}</g></svg>`;
-export const logo = '<span class="logo" role="img" aria-label="Jog4UrGrog"><span aria-hidden="true">Jog<b>4</b>UrGrog</span></span>';
+export const logo = '<span class="logo" role="img" aria-label="Jog4Grog"><span aria-hidden="true">Jog<b>4</b>Grog</span></span>';
 export const confetti = `<svg class="conf" aria-hidden="true" viewBox="0 0 320 130">${[[20, 30, 20, R], [52, 84, -30, Y], [84, 18, 50, '#2747C7'], [38, 116, 10, '#16806F'], [240, 16, -20, Y], [270, 70, 35, R], [298, 28, 15, '#16806F'], [286, 112, -40, '#2747C7'], [12, 74, 70, '#E4577A'], [306, 84, 60, '#E4577A']].map(([x, y, r, c]) => `<rect x="${x}" y="${y}" width="16" height="8" rx="2" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join('')}</svg>`;

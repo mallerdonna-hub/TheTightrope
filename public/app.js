@@ -1,4 +1,4 @@
-import { score, ACTIVITIES, activityOf, earns, TYPES, BADGES, addDays, isWarm, YEAR_START, YEAR_END } from './score.js';
+import { score, ACTIVITIES, activityOf, earns, TYPES, BADGES, addDays, isWarm, YEAR_START, YEAR_END, WARM_START } from './score.js';
 import { runner, mascot, scene, logo, confetti } from './brand.js';
 const $ = s => document.querySelector(s), view = $('#view'), nav = $('#nav'), dlg = $('#dlg'), toastEl = $('#toast');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -22,7 +22,7 @@ const GLASS = {
 const glass = (t, s = 46) => `<svg aria-hidden="true" viewBox="0 0 48 48" width="${s}" height="${s}"><path d="${GLASS[t][1]}" fill="${GLASS[t][0]}"/><path d="${GLASS[t][2]}" fill="none" stroke="#161D3F" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 const icon = (d, s = 24) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const CROWN = '<svg class="crown" role="img" aria-label="Leader" viewBox="0 0 28 22" width="28" height="22"><path d="M3 19L1 5l7 5 6-9 6 9 7-5-2 14z" fill="#C4402C" stroke="#161D3F" stroke-width="2" stroke-linejoin="round"/></svg>', ACT_ICON = {
-  run: '<path d="M3 8v9h18c0-4-3-5-6-6l-4-5-2 2H3zM3 14h18"/>', walk: '<circle cx="13" cy="4" r="2"/><path d="M12 9l-2 6 4 2 1 5M10 15l-3 7M12 9l3 3 3 1M12 9l-4 2-1 4"/>',
+  run: '<circle cx="15.500" cy="3.800" r="2"/><path d="M13.500 8.500l-3 5.500 4 2.500-1.500 5.500M10.500 14l-2 4H4M13.500 8.500L9 7.500 6 10.500M13.500 8.500l2.500 3.500h4"/>', walk: '<circle cx="13" cy="4" r="2"/><path d="M12 9l-2 6 4 2 1 5M10 15l-3 7M12 9l3 3 3 1M12 9l-4 2-1 4"/>',
   cycle: '<circle cx="5.500" cy="16.500" r="4"/><circle cx="18.500" cy="16.500" r="4"/><path d="M5.500 16.500L9 8.500h7l2.500 8M9 8.500l3.500 8 3.500-8M5.500 16.500h7M15.500 5h2M7.500 6.500h3"/>',
   swim: '<circle cx="18" cy="8" r="2"/><path d="M3 15l6-7 6 6M2 20c2-2 4-2 6.500 0s4.500 2 7 0 4.500-2 6.500 0"/>', football: '<circle cx="12" cy="12" r="9.500"/><path d="M12 8l4 3-1.500 4.500h-5L8 11zM12 8V2.500M16 11l5-1.500M14.500 15.500l3 4.500M9.500 15.500l-3 4.500M8 11L3 9.500"/>' },
   CROSS = icon('<path d="M6 6l12 12M18 6L6 18"/>', 20);
@@ -75,10 +75,12 @@ function log(kind, x) {
   const before = new Set(S.me.badges.filter(b => b.won).map(b => b.id)), entry = { id: crypto.randomUUID(), kind, type: null, metres: null, day: logDay(), at: Date.now(), ...x };
   put({ op: 'add', entry: { ...entry, member: server.me } }); navigator.vibrate?.(12);
   const b = S.me.balance, stand = b < 0 ? `${n1(-b)} km to go` : b > 0 ? `${n1(b)} km in the bank` : 'All square';
-  toast(`${kind === 'drink' ? x.note || TYPES.find(t => t.id === x.type).name : didWhat(x) + (x.activity === 'run' ? '' : `, worth ${inDrinks(x.metres)},`)} added. ${stand}`, 'Undo', () => undo(entry.id));
-  const won = S.me.badges.filter(b => b.won && !before.has(b.id)); if (won.length) celebrate(won);
+  toast(`${kind === 'drink' ? x.note || TYPES.find(t => t.id === x.type).name : didWhat(x) + (x.activity === 'run' ? '' : `, worth ${inDrinks(x.metres)},`)} added${entry.day === today() ? '' : ' to ' + dayName(entry.day)}. ${stand}`, 'Undo', () => undo(entry.id));
+  const won = S.me.badges.filter(b => b.won && !before.has(b.id)); if (won.length) celebrate(won); else if (fromDay) openDay(entry.day, 'Added');
 }
 function undo(id) { put({ op: 'del', id }); toast('Removed') }
+function putBack(e) { const { member, ...x } = e; put({ op: 'add', entry: { ...x, id: crypto.randomUUID(), member: server.me } }) }
+function remove(id) { const e = S.all.find(x => x.id === id); if (!e) return; put({ op: 'del', id }); const msg = `${nameOf(e)} removed`; if (sheet === 'day') openDay(e.day, msg, e); else toast(msg, 'Undo', () => { putBack(e); toast('Put back') }) }
 let tt; function toast(msg, label, fn) { clearTimeout(tt); toastEl.innerHTML = `<span>${esc(msg)}</span>${label ? `<button>${label}</button>` : ''}`; toastEl.classList.add('on'); const b = toastEl.querySelector('button'); if (b) b.onclick = () => { toastEl.classList.remove('on'); fn() }; tt = setTimeout(() => toastEl.classList.remove('on'), 5000) }
 
 /* ---------- Sunday round-up ---------- */
@@ -108,18 +110,23 @@ function draw() {
   nav.hidden = false; nav.innerHTML = TABS.map(([id, name, d]) => `<button data-tab="${id}"${id === tab ? ' aria-current="page"' : ''}>${icon(d)}${name}</button>`).join('');
   if (keep) { scrollTo(0, y); const s = view.querySelector('.scroll'); if (s && sx) s.scrollLeft = sx; if (f) view.querySelector(`[data-k="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }) } else scrollTo(0, 0);
 }
+const lastDay = () => { const t = today(); return t > YEAR_END ? YEAR_END : t }, firstDay = () => isWarm(today()) ? WARM_START : YEAR_START;
+const myDay = d => S.all.filter(e => e.member === server.me && e.day === d).sort((a, c) => c.at - a.at);
+const nameOf = e => e.kind === 'drink' ? e.note || TYPES.find(x => x.id === e.type)?.name : didWhat(e);
+const dayName = (d, long) => d === today() ? 'Today' : d === addDays(today(), -1) ? 'Yesterday' : say(d, long ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'short', day: 'numeric', month: 'short' });
+const PENCIL = icon('<path d="M4 20l1-4L16 5l3 3L8 19z"/>', 18);
+const entryList = L => `<ul class="log">${L.map(e => { const name = esc(nameOf(e)); return `<li><button class="ed" data-edit="${e.id}" aria-label="Change ${name}">${e.kind === 'drink' ? glass(e.type, 30) : icon(ACT_ICON[activityOf(e).id], 30)}<span>${name}</span>${e.kind === 'run' && activityOf(e).id !== 'run' ? `<b class="bib plus">= ${inDrinks(e.metres)}</b>` : ''}${PENCIL}</button><button class="x" data-del="${e.id}" aria-label="Remove ${name}">${CROSS}</button></li>` }).join('')}</ul>`;
 const picked = () => ACTIVITIES.find(a => a.id === store.get('activity', 'run')) || ACTIVITIES[0]; // each phone remembers its favourite
 function todayScreen() {
-  const s = S.me, t = today(), d = logDay(), b = s.balance, big = n1(Math.abs(b)), y = addDays(t, -1);
-  const mine = S.all.filter(e => e.member === server.me && e.day === d).sort((a, c) => c.at - a.at);
+  const s = S.me, t = today(), b = s.balance, big = n1(Math.abs(b)), mine = myDay(lastDay());
   const pace = s.warm ? `Warm-up. The count starts from zero on ${say(YEAR_START, { weekday: 'long', day: 'numeric', month: 'long' })}.` : s.over ? 'That\'s 2027 done.' : s.projected == null ? 'Your year-end forecast starts after 7 days.' : `On pace to finish ${Math.abs(s.projected) < 500 ? 'all square' : n1(Math.round(Math.abs(s.projected) / 1000) * 1000) + ' km ' + (s.projected > 0 ? 'ahead' : 'behind')}`;
   const need = s.projected < -500 && s.needWeek ? `<p class="soft">Earn about ${n1(s.needWeek)} km a week from here to finish the year square at your current pace of drinks.</p>` : '';
   return `<div class="top red hero">${LANES}<div class="row">${logo}<button class="me" data-act="settings" aria-label="${esc(s.member.name)}, settings and invites">${esc(s.member.name)}</button></div>
 ${mascot(b < 0 ? 'tired' : 'happy', 'runner')}<p class="date">${say(t, { weekday: 'long', day: 'numeric', month: 'long' })}</p><div class="big"><b class="bib${big.length > 3 ? ' long' : ''}">${big}</b><span class="bib">km</span></div><h1>${b > 0 ? 'in the bank' : b < 0 ? 'to go' : 'All square'}</h1>
 <div class="tot"><span>${pl(s.drinks, 'drink')}</span><span>${n1(s.metres)} km earned</span></div><p class="pace">${pace}</p>
 <div class="flame"><div class="bib">${s.square.now}</div>${s.square.now === 1 ? 'day' : 'days'} square</div></div>
-<div class="sec"><div class="adds"><button data-act="adddrink">${glass('beer', 40)}Add a drink</button><button data-act="addact">${icon(ACT_ICON[picked().id], 40)}Add activity</button></div>${need}</div>
-${mine.length ? `<div class="sec"><h2>${d === t ? 'Today' : d === y ? 'Yesterday' : say(d, { weekday: 'long', day: 'numeric', month: 'long' })} so far</h2><ul class="log">${mine.map(e => { const name = e.kind === 'drink' ? esc(e.note || TYPES.find(x => x.id === e.type)?.name) : didWhat(e); return `<li>${e.kind === 'drink' ? glass(e.type, 30) : icon(ACT_ICON[activityOf(e).id], 30)}<span>${name}</span>${e.kind === 'run' && activityOf(e).id !== 'run' ? `<b class="bib plus">= ${inDrinks(e.metres)}</b>` : ''}<button class="x" data-del="${e.id}" aria-label="Remove ${name}">${CROSS}</button></li>` }).join('')}</ul></div>` : ''}
+<div class="sec"><div class="adds"><button data-act="adddrink">${glass('beer', 40)}Add a drink</button><button data-act="addact">${icon(ACT_ICON.run, 40)}Add activity</button></div>${need}</div>
+<div class="sec"><div class="row"><h2>Today so far</h2><button class="alt past" data-act="days">${icon('<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>', 20)}Past days</button></div>${mine.length ? entryList(mine) : '<p class="soft">Nothing yet.</p>'}</div>
 ${canPush && pushed === false && !store.get('nopush', false) && !s.over ? `<div class="sec"><div class="ask"><p><b>Want a Sunday round-up?</b><br>One notification a week: your balance, your damage and who's winning.</p><div class="row"><button class="go" data-act="pushon">Turn it on</button><button class="alt" data-act="nopush">No thanks</button></div></div></div>` : ''}`;
 }
 // The two pop-up sheets behind the big buttons. Tapping something adds it and closes the sheet.
@@ -129,6 +136,37 @@ function openSheet(kind) {
   const act = picked(), d = logDay(), count = {}; S.all.forEach(e => { if (e.member === server.me && e.day === d && e.kind === 'drink') count[e.type] = (count[e.type] || 0) + 1 });
   show(`<div><div class="row"><h2 id="dlgT">${kind === 'drink' ? 'What are you having?' : 'What did you do?'}</h2><button class="x" data-act="close" aria-label="Close">${CROSS}</button></div>${daySeg()}${kind === 'drink' ? `<div class="g3">${TYPES.map(x => x.id === 'daft' ? `<button class="drink wide" data-k="daft" data-act="daft" aria-label="Add a nonsense drink${count.daft ? `, ${count.daft} so far` : ''}">${glass('daft')}<span><b>Nonsense</b>Heisse Oma, cherry liqueur and friends</span>${count.daft ? `<i>${count.daft}</i>` : ''}</button>` : `<button class="drink" data-k="${x.id}" data-drink="${x.id}" aria-label="Add ${x.name.toLowerCase()}${count[x.id] ? `, ${count[x.id]} so far` : ''}">${glass(x.id)}<span>${x.name}</span>${count[x.id] ? `<i>${count[x.id]}</i>` : ''}</button>`).join('')}</div>` : `<div class="acts" role="group" aria-label="Activity">${ACTIVITIES.map(a => `<button data-k="a${a.id}" data-pick="${a.id}" aria-pressed="${a === act}">${icon(ACT_ICON[a.id], 30)}${a.name}</button>`).join('')}</div>
 <div class="g4">${act.quick.map((v, i) => `<button class="runb" data-k="r${i}" data-move="${v}">${amountOf(act, v)}${act.id === 'run' ? '' : `<small>${inDrinks(earns(act, v))}</small>`}</button>`).join('')}<button class="runb" data-k="rx" data-act="run">Other</button></div><p class="small soft">${act.rule}</p>`}</div>`); sheet = kind; dlg.classList.add('sheet');
+}
+// Past days: a list of days, and a sheet for each one to change, remove or add things.
+let fromDay = null, showing = 14;
+function openDays() {
+  const rows = []; for (let d = addDays(lastDay(), today() > YEAR_END ? 0 : -1); d >= firstDay() && rows.length < showing; d = addDays(d, -1)) rows.push(d);
+  const more = rows.length && rows.at(-1) > firstDay();
+  show(`<div><div class="row"><h2 id="dlgT">Past days</h2><button class="x" data-act="shut" aria-label="Close">${CROSS}</button></div><p class="small soft">Pick a day to change it or add something you forgot.</p>
+<div class="dayl">${rows.map(d => { const L = myDay(d), n = L.filter(e => e.kind === 'drink').length, m = L.reduce((a, e) => a + (e.metres || 0), 0); return `<button data-open="${d}"><b>${dayName(d)}</b><span>${L.length ? [n && pl(n, 'drink'), m && n1(m) + ' km earned'].filter(Boolean).join(', ') : 'Nothing logged'}</span>${icon('<path d="M9 5l7 7-7 7"/>', 18)}</button>` }).join('') || '<p class="soft">No past days yet.</p>'}</div>${more ? '<button class="alt" data-act="moredays">Show earlier days</button>' : ''}</div>`);
+  sheet = 'days'; dlg.classList.add('sheet');
+}
+function openDay(d, msg, gone) {
+  day = d === today() ? null : d; fromDay = d; const L = myDay(d), n = L.filter(e => e.kind === 'drink').length, m = L.reduce((a, e) => a + (e.metres || 0), 0), go = (to, label, path) => `<button class="x" ${to >= firstDay() && to <= lastDay() ? `data-open="${to}"` : 'disabled'} aria-label="${label}">${icon(path, 22)}</button>`;
+  show(`<div><div class="row">${go(addDays(d, -1), 'Day before', '<path d="M15 5l-7 7 7 7"/>')}<h2 id="dlgT" class="mid">${dayName(d, true)}</h2>${go(addDays(d, 1), 'Day after', '<path d="M9 5l7 7-7 7"/>')}</div>
+<p class="mid soft">${L.length ? `${pl(n, 'drink')}, ${n1(m)} km earned` : 'Nothing logged'}</p>${msg ? `<div class="note" role="status"><span>${esc(msg)}</span>${gone ? '<button data-act="putback">Undo</button>' : ''}</div>` : ''}${L.length ? entryList(L) : ''}
+<div class="g2"><button class="go" data-act="daydrink">Add a drink</button><button class="go dark" data-act="dayact">Add activity</button></div><div class="g2"><button class="alt" data-act="days">All days</button><button class="alt" data-act="shut">Done</button></div></div>`);
+  sheet = 'day'; dlg.classList.add('sheet'); removed = gone || null;
+}
+let removed = null;
+// A change is saved as a new entry replacing the old one, so it works without a signal like everything else.
+function swap(old, x) { const { member, ...e } = old; queue.push({ op: 'add', entry: { ...e, ...x, id: crypto.randomUUID(), at: Date.now(), member: server.me } }, { op: 'del', id: old.id }); store.set('queue', queue); merge(); draw(); sync() }
+function editDlg(id) {
+  const o = S.all.find(e => e.id === id && e.member === server.me); if (!o) return; const back = fromDay, a = o.kind === 'run' ? activityOf(o) : null; let type = o.type;
+  show(`<form id="ef"><h2 id="dlgT">Change ${a ? 'this ' + a.name.toLowerCase() : 'this drink'}</h2>${a ? `<label class="f">${{ km: 'Kilometres', m: 'Metres', min: 'Minutes' }[a.unit]}<input id="ea" inputmode="decimal" autocomplete="off" value="${+(o.amount ?? o.metres / a.rate).toFixed(2)}" required></label>` : `<div class="kinds" role="group" aria-label="Kind of drink">${TYPES.map(t => `<button type="button" data-t="${t.id}">${glass(t.id, 30)}${t.name}</button>`).join('')}</div><label class="f" id="en">What was it?<input id="ew" maxlength="24" autocomplete="off" value="${esc(o.note || '')}"></label>`}
+<label class="f">Day<input id="ed" type="date" min="${firstDay()}" max="${lastDay()}" value="${o.day}" required></label><p class="err" role="alert"></p><button class="go">Save</button><button type="button" class="alt" data-act="close">Cancel</button></form>`);
+  const pick = () => { dlg.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === type)); if (!a) $('#en').hidden = type !== 'daft' }; pick(); dlg.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { type = b.dataset.t; pick() });
+  $('#ef').onsubmit = ev => {
+    ev.preventDefault(); const err = dlg.querySelector('.err'), to = $('#ed').value; if (!(to >= firstDay() && to <= lastDay())) { err.textContent = `Pick a day from ${say(firstDay(), { day: 'numeric', month: 'long' })} to today.`; return }
+    const x = { day: to }; if (a) { const t = $('#ea').value.trim().replace(/,(?=\d{3}\b)/g, '').replace(',', '.'), v = /^\d+(\.\d+)?$/.test(t) ? +t : NaN; if (!(v >= a.min && v <= a.max)) { err.textContent = `Enter a number from ${a.min} to ${a.max.toLocaleString('en-GB')}.`; return } Object.assign(x, { activity: a.id, amount: v, metres: earns(a, v) }) }
+    else Object.assign(x, { type, note: type === 'daft' ? $('#ew').value.replace(/\s+/g, ' ').trim() || null : null });
+    swap(o, x); if (back) openDay(to, to === o.day ? 'Changed' : `Moved to ${dayName(to)}`); else { dlg.close(); toast(to === o.day ? 'Changed' : `Moved to ${dayName(to)}`) }
+  };
 }
 const LINE = ['#C4402C', '#2747C7', '#B87400', '#16806F', '#8A2FA0', '#161D3F', '#D0457A', '#4F577C'];
 function tableScreen() {
@@ -222,19 +260,21 @@ ${o && S.people.length > 1 ? `<div><h2>Friends</h2><div>${S.people.filter(p => p
 function ask(title, text, yes, fn) { show(`<div><h2 id="dlgT">${esc(title)}</h2><p>${esc(text)}</p><p class="err" role="alert"></p><button class="go" id="yes">${yes}</button><button class="alt" data-act="close">Cancel</button></div>`); $('#yes').onclick = async () => { $('#yes').disabled = true; try { await fn() } catch (e) { dlg.querySelector('.err').textContent = e.status ? e.message : 'Can\'t reach the internet. Try again.'; $('#yes').disabled = false } } }
 function gone() { queue = []; store.set('queue', null); store.set('state', null); server = null; S = null; drawn = ''; dlg.close(); draw(); sync() }
 const ACT = {
-  close: () => dlg.close(), adddrink: () => { day = null; draw(); openSheet('drink') }, addact: () => { day = null; draw(); openSheet('act') }, pushon: () => pushOn(), pushoff: () => pushOff(), nopush: () => { store.set('nopush', true); draw() }, run: runDlg, daft: daftDlg, settings, invite: inviteDlg, retry: () => { server = null; drawn = ''; draw(); sync() },
-  async share() { try { if (navigator.share) await navigator.share({ title: 'Jog4UrGrog', text: 'A kilometre for every drink in 2027. Join in:', url: link() }); else { await navigator.clipboard.writeText(link()); toast('Link copied'); dlg.close() } } catch (e) { if (e.name !== 'AbortError') $('#inv')?.select() } },
+  close: () => fromDay ? openDay(fromDay) : dlg.close(), shut: () => dlg.close(), days: () => { if (!dlg.open) showing = 14; day = fromDay = null; openDays() }, moredays: () => { const y = dlg.scrollTop; showing += 28; openDays(); dlg.scrollTop = y },
+  daydrink: () => openSheet('drink'), dayact: () => openSheet('act'), putback: () => { const e = removed; if (e) { putBack(e); openDay(e.day, 'Put back') } }, adddrink: () => { day = null; draw(); openSheet('drink') }, addact: () => { day = null; draw(); openSheet('act') }, pushon: () => pushOn(), pushoff: () => pushOff(), nopush: () => { store.set('nopush', true); draw() }, run: runDlg, daft: daftDlg, settings, invite: inviteDlg, retry: () => { server = null; drawn = ''; draw(); sync() },
+  async share() { try { if (navigator.share) await navigator.share({ title: 'Jog4Grog', text: 'A kilometre for every drink in 2027. Join in:', url: link() }); else { await navigator.clipboard.writeText(link()); toast('Link copied'); dlg.close() } } catch (e) { if (e.name !== 'AbortError') $('#inv')?.select() } },
   signout: () => ask('Sign out?', queue.length ? 'Some of your taps haven\'t been sent yet and will be lost. Get a signal first if you can.' : 'To get back in, open the invite link and tap your name.', 'Sign out', async () => { await pushOff(true); await api('signout', {}); gone() }),
   leave: () => ask('Delete your account?', 'This removes you and everything you\'ve logged, for good.', 'Delete everything', async () => { await api('leave', {}); store.set('invite', null); gone() }),
   remove: id => { const p = S.people.find(x => x.member.id === id); ask(`Remove ${p.member.name}?`, 'This deletes everything they\'ve logged, for good.', 'Remove', async () => { await api('remove', { member: id }); dlg.close(); sync() }) }
 };
 addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.tab) { tab = d.tab; if (tab === 'stats') who = null; draw(); sync() } else if (d.drink) { dlg.close(); log('drink', { type: d.drink }) } else if (d.move) { dlg.close(); move(picked(), +d.move) } else if (d.pick) { store.set('activity', d.pick); draw(); openSheet('act') } else if (d.del) undo(d.del);
-  else if (d.day) { day = d.day === today() ? null : d.day; draw(); if (sheet) openSheet(sheet) } else if (d.mode) { mode = d.mode; draw() } else if (d.who) { who = d.who; draw() } else if (d.person) { who = d.person; tab = 'stats'; draw() } else if (d.act) ACT[d.act](d.id);
+  if (d.tab) { tab = d.tab; if (tab === 'stats') who = null; draw(); sync() } else if (d.drink) { dlg.close(); log('drink', { type: d.drink }) } else if (d.move) { dlg.close(); move(picked(), +d.move) } else if (d.pick) { store.set('activity', d.pick); draw(); openSheet('act') } else if (d.del) remove(d.del); else if (d.edit) editDlg(d.edit); else if (d.open) openDay(d.open);
+  else if (d.day) { day = d.day === today() ? null : d.day; draw(); if (fromDay) fromDay = logDay(); if (sheet) openSheet(sheet) } else if (d.mode) { mode = d.mode; draw() } else if (d.who) { who = d.who; draw() } else if (d.person) { who = d.person; tab = 'stats'; draw() } else if (d.act) ACT[d.act](d.id);
 });
-addEventListener('change', e => { if (e.target.id !== 'date') return; const i = e.target, v = i.value; i.blur(); if (v && v >= i.min && v <= i.max) day = v === today() ? null : v; draw(); if (sheet) openSheet(sheet) });
-dlg.addEventListener('close', () => { sheet = null }); dlg.addEventListener('click', e => { if (e.target === dlg && sheet) dlg.close() });
+addEventListener('change', e => { if (e.target.id !== 'date') return; const i = e.target, v = i.value; i.blur(); if (v && v >= i.min && v <= i.max) day = v === today() ? null : v; draw(); if (fromDay) fromDay = logDay(); if (sheet) openSheet(sheet) });
+dlg.addEventListener('close', () => { if (!dlg.open) { sheet = null; fromDay = null; day = null } }); // it may have been reopened already
+ dlg.addEventListener('click', e => { if (e.target === dlg && sheet) dlg.close() });
 const wake = () => { if (document.hidden) return; if (today() !== lastToday) { lastToday = today(); day = null; merge(); draw() } sync() };
 document.addEventListener('visibilitychange', wake); addEventListener('online', wake); setInterval(wake, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').then(checkPush, () => {});

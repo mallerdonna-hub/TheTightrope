@@ -1,4 +1,4 @@
-# Jog4UrGrog
+# Jog4Grog
 
 A kilometre for every drink, all through 2027. A private app for one group of friends, on Cloudflare Workers with its own D1 database. Nothing is shared with Mueslibasket.
 
