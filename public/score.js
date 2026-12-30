@@ -5,12 +5,40 @@ export const TYPES = [ // units are typical UK measures; see the note on the Sta
   { id: 'fizz', name: 'Fizz', units: 1.5 }, { id: 'cocktail', name: 'Cocktail', units: 2 }, { id: 'cider', name: 'Cider', units: 2.6 }, { id: 'daft', name: 'Nonsense', units: 1 }];
 // What each activity earns, in metres of running per unit. Effort figures (2024 Compendium of Physical Activities) would put 1 km of running at about
 // 1.5 km walked, 2.5 km cycled, 250 m swum or 9 minutes of football. The group chose to be stricter than that, football most of all, so running leads.
-export const ACTIVITIES = [
+const MAIN = [
   { id: 'run', name: 'Run', did: 'run', unit: 'km', rate: 1000, min: .1, max: 250, quick: [3, 5, 10], rule: 'Every kilometre run pays off 1 drink.' },
   { id: 'walk', name: 'Walk', did: 'walk', unit: 'km', rate: 1000 / 3, min: .2, max: 100, quick: [3, 6, 9], alt: { unit: 'steps', per: 1 / 1300, note: 'About 1,300 steps to a kilometre.' }, rule: '3 km walked pays off 1 drink.' },
   { id: 'cycle', name: 'Cycle', did: 'ride', unit: 'km', rate: 200, min: .5, max: 400, quick: [10, 20, 40], rule: '5 km cycled pays off 1 drink.' },
-  { id: 'swim', name: 'Swim', did: 'swim', unit: 'm', rate: 2.5, min: 25, max: 20000, quick: [400, 800, 1600], alt: { unit: 'lengths', per: 25, note: 'For a 25 m pool.' }, rule: '400 m swum pays off 1 drink.' },
-  { id: 'football', name: 'Football', did: 'of football', unit: 'min', rate: 4000 / 90, min: 5, max: 300, quick: [45, 60, 90], rule: '90 minutes played pays off 4 drinks.' }];
+  { id: 'swim', name: 'Swim', did: 'swim', unit: 'm', rate: 2.5, min: 25, max: 20000, quick: [400, 800, 1600], alt: { unit: 'lengths', per: 25, note: 'For a 25 m pool.' }, rule: '400 m swum pays off 1 drink.' }];
+// Sports are timed, and all measured against football: 90 minutes at 7 METs pays off 4 drinks, so an hour of anything else pays off its METs x 0.38, to the
+// nearest half. The MET used is noted beside each. Golf and cricket are set lower by hand, for the standing about; padel is a guess from paddleball.
+const perHour = n => `1 hour pays off ${n} drink${n === 1 ? '' : 's'}.`;
+const sport = (id, name, hourly, quick = [60, 90, 120], x = {}) => ({ id, name, sport: true, did: 'of ' + name.toLowerCase(), unit: 'min', rate: hourly * 1000 / 60, min: 5, max: 600, quick, rule: perHour(hourly), ...x });
+const SHORT = [30, 45, 60], LONG = [60, 120, 240];
+export const SPORTS = [
+  sport('football', 'Football', 8 / 3, [45, 60, 90], { rule: '90 minutes pays off 4 drinks.' }),
+  sport('tennis', 'Tennis', 2.5), // 6.8
+  sport('squash', 'Squash', 3, [30, 45, 60]), // 7.3
+  sport('badminton', 'Badminton', 2, [45, 60, 90]), // 5.5
+  sport('padel', 'Padel', 2.5), // about 6
+  sport('tabletennis', 'Table tennis', 1.5, SHORT), // 4.0
+  sport('climbing', 'Climbing', 2), // 5.8
+  sport('gym', 'Gym', 2, SHORT, { did: 'at the gym' }), // 5.5
+  sport('weights', 'Weights', 1.5, SHORT), // 3.5
+  sport('class', 'Fitness class', 3, SHORT, { did: 'fitness class' }), // 7.3
+  sport('rowing', 'Rowing', 2, SHORT), // 5.0
+  sport('yoga', 'Yoga or Pilates', 1, SHORT, { did: 'of yoga or Pilates' }), // 2.3 to 2.8
+  sport('martial', 'Martial arts', 3), // 5.3 to 10.3
+  sport('dance', 'Dancing', 2), // 5.0
+  sport('basketball', 'Basketball', 3, SHORT), // 7.5
+  sport('netball', 'Netball', 2.5, SHORT), // 7.0
+  sport('rugby', 'Rugby', 3, [40, 60, 80]), // 6.3 to 8.3
+  sport('hockey', 'Hockey', 3, [35, 60, 70]), // 7.8
+  sport('cricket', 'Cricket', 1, LONG), // 4.8
+  sport('golf', 'Golf', 1, LONG), // 4.3
+  sport('riding', 'Horse riding', 2, SHORT), // 5.5
+  sport('other', 'Something else', 1.5, SHORT, { did: 'of something else' })];
+export const ACTIVITIES = [...MAIN, ...SPORTS];
 export const activityOf = e => ACTIVITIES.find(a => a.id === (e.activity || 'run')) || ACTIVITIES[0];
 export const earns = (a, amount) => Math.round(amount * a.rate);
 const num = d => Math.round(Date.parse(d) / 864e5);
@@ -51,9 +79,9 @@ export function score(member, entries, realToday) {
     if (i >= 2 && weekday(addDays(begin, i)) === 6 && (i < n - 1 || over) && !drinks[i] && !drinks[i - 1] && !drinks[i - 2]) dryWeekend = true });
 
   // The morning after: always for getting moving, never for the drinks alone.
-  const after = { walk: 0, swim: 0, football: 0, n: 0, best: 0, covered: 0, sunday: 0, tab: 0 }, byWeek = {}; let bigWeek = 0, weekRuns = 0;
+  const after = { walk: 0, swim: 0, sport: 0, n: 0, best: 0, covered: 0, sunday: 0, tab: 0 }, byWeek = {}; let bigWeek = 0, weekRuns = 0;
   metres.forEach((m, i) => { if (!m) return; const d = addDays(begin, i), w = byWeek[weekOf(d)] ??= { m: 0, n: 0 }; bigWeek = Math.max(bigWeek, w.m += m); weekRuns = Math.max(weekRuns, ++w.n);
-    const night = i ? drinks[i - 1] : 0; if (night && weekday(d) === 6) after.sunday++; if (night && byDay[i].has('swim')) after.swim++; if (night >= 3) for (const k of ['walk', 'football']) if (byDay[i].has(k)) after[k]++; if (night < 3) return; after.n++; after.best = Math.max(after.best, top[i]); if (top[i] >= night * 1000) after.covered++ });
+    const night = i ? drinks[i - 1] : 0; if (night && weekday(d) === 6) after.sunday++; if (night && byDay[i].has('swim')) after.swim++; if (night >= 3) { if (byDay[i].has('walk')) after.walk++; if (SPORTS.some(a => byDay[i].has(a.id))) after.sport++ } if (night < 3) return; after.n++; after.best = Math.max(after.best, top[i]); if (top[i] >= night * 1000) after.covered++ });
   drinks.forEach((d, i) => { if (d >= 5 && metres.slice(i + 1, i + 8).reduce((a, b) => a + b, 0) >= d * 1000) after.tab++ });
 
   // Bar badges reward having one and trying different things, never how many.
@@ -65,7 +93,7 @@ export function score(member, entries, realToday) {
 
   const left = Math.max(0, num(YEAR_END) - num(today)), ready = !warm && !over && n >= 7;
   const s = { member, begin, days: n, bal, drinksByDay: drinks, drinks: totalDrinks, metres: totalM, balance, types, nonsense, week, months, units, unitsWeek: units / n * 7, square, dry, dryDays, weeks,
-    acts, kinds: Object.keys(acts).length, runs: runs.length, longest: Math.max(0, ...runs), after, bar, behind, noJog, bigWeek, weekRuns, comeback, bestBank, dryWeekend, over, warm, left,
+    acts, kinds: Object.keys(acts).length, sports: SPORTS.filter(a => acts[a.id]).length, rackets: ['tennis', 'squash', 'badminton', 'padel', 'tabletennis'].filter(k => acts[k]).length, runs: runs.length, longest: Math.max(0, ...runs), after, bar, behind, noJog, bigWeek, weekRuns, comeback, bestBank, dryWeekend, over, warm, left,
     projected: over ? balance : ready ? balance + balance / n * left : null,
     needWeek: ready && left ? Math.max(0, (totalDrinks + totalDrinks / n * left) * 1000 - totalM) / left * 7 : null };
   s.badges = BADGES.map(b => { const have = b.have(s); return { ...b, have, won: have >= b.need } });
@@ -101,8 +129,11 @@ export const BADGES = [
   B('bike1', 'cycle', 'On Your Bike', 'Log your first ride', 1, s => s.acts.cycle?.n || 0, null, 'teal'),
   B('swim1', 'swim', 'Making a Splash', 'Log your first swim', 1, s => s.acts.swim?.n || 0, null, 'teal'),
   B('foot1', 'football', 'Sunday League', 'Log your first game of football', 1, s => s.acts.football?.n || 0, null, 'teal'),
+  B('tennis1', 'tennis', 'New Balls, Please', 'Log your first tennis', 1, s => s.acts.tennis?.n || 0, null, 'teal'),
+  B('rackets3', 'badminton', 'What a Racket', 'Try three racket sports', 3, s => s.rackets, v => `${v} sports`, 'teal'),
+  B('sports5', 'climbing', 'Sports Day', 'Try five different sports', 5, s => s.sports, v => `${v} sports`, 'teal'),
   B('kinds3', 'x3', 'Triple Threat', 'Do three different activities', 3, s => s.kinds, v => `${v} kinds`, 'teal'),
-  B('kinds4', 'x5', 'All-Rounder', 'Do all five activities', 5, s => s.kinds, v => `${v} kinds`, 'teal'),
+  B('kinds4', 'x5', 'All-Rounder', 'Do five different activities', 5, s => s.kinds, v => `${v} kinds`, 'teal'),
   B('bar1', 'beer', 'First Round', 'Log your first drink', 1, s => s.drinks, null, 'party'),
   B('barone', 'wine', 'Just the One', 'Stop at one drink. A rare feat', 1, s => s.bar.one, null, 'party'),
   B('barfri', 'cider', 'Friday Feeling', 'A drink on a Friday', 1, s => s.bar.friday, null, 'party'),
@@ -122,7 +153,7 @@ export const BADGES = [
   B('am10', 'tired', 'Never Drinking Again', 'Earn 10 km the day after 3 or more', 10000, s => s.after.best, km, 'party'),
   B('shame', 'tired', 'Walk of Shame', 'A walk the day after 3 or more', 1, s => s.after.walk, null, 'party'),
   B('fish', 'happy', 'Drinks Like a Fish', 'A swim the day after a drink', 1, s => s.after.swim, null, 'party'),
-  B('extra', 'tired', 'Extra Time', 'Football the day after 3 or more', 1, s => s.after.football, null, 'party'),
+  B('extra', 'tired', 'Extra Time', 'Any sport the day after 3 or more', 1, s => s.after.sport, null, 'party'),
   B('crawl', 'happy', 'Pub Crawl, But Faster', 'Active on 4 days in one week', 4, s => s.weekRuns, days, 'party'),
   B('long15', 'happy', 'The Long Way to the Bar', 'Earn 15 km in one go', 15000, s => s.longest, km, 'party'),
   B('jelly', 'happy', 'Jelly Legs, No Shots', 'Earn 30 km in one week', 30000, s => s.bigWeek, km, 'party')
