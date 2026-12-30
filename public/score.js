@@ -11,7 +11,7 @@ const MAIN = [
   { id: 'cycle', name: 'Cycle', did: 'ride', unit: 'km', rate: 200, min: .5, max: 400, quick: [10, 20, 40], rule: '5 km cycled pays off 1 drink.' },
   { id: 'swim', name: 'Swim', did: 'swim', unit: 'm', rate: 2.5, min: 25, max: 20000, quick: [400, 800, 1600], alt: { unit: 'lengths', per: 25, note: 'For a 25 m pool.' }, rule: '400 m swum pays off 1 drink.' }];
 // Sports are timed, and all measured against football: 90 minutes at 7 METs pays off 4 drinks, so an hour of anything else pays off its METs x 0.38, to the
-// nearest half. The MET used is noted beside each. Golf and cricket are set lower by hand, for the standing about; padel is a guess from paddleball.
+// nearest half. The MET used is noted beside each. Golf is set lower by hand, for the standing about.
 const perHour = n => `1 hour pays off ${n} drink${n === 1 ? '' : 's'}.`;
 const sport = (id, name, hourly, quick = [60, 90, 120], x = {}) => ({ id, name, sport: true, did: 'of ' + name.toLowerCase(), unit: 'min', rate: hourly * 1000 / 60, min: 5, max: 600, quick, rule: perHour(hourly), ...x });
 const SHORT = [30, 45, 60], LONG = [60, 120, 240];
@@ -20,23 +20,11 @@ export const SPORTS = [
   sport('tennis', 'Tennis', 2.5), // 6.8
   sport('squash', 'Squash', 3, [30, 45, 60]), // 7.3
   sport('badminton', 'Badminton', 2, [45, 60, 90]), // 5.5
-  sport('padel', 'Padel', 2.5), // about 6
-  sport('tabletennis', 'Table tennis', 1.5, SHORT), // 4.0
   sport('climbing', 'Climbing', 2), // 5.8
   sport('gym', 'Gym', 2, SHORT, { did: 'at the gym' }), // 5.5
-  sport('weights', 'Weights', 1.5, SHORT), // 3.5
-  sport('class', 'Fitness class', 3, SHORT, { did: 'fitness class' }), // 7.3
-  sport('rowing', 'Rowing', 2, SHORT), // 5.0
-  sport('yoga', 'Yoga or Pilates', 1, SHORT, { did: 'of yoga or Pilates' }), // 2.3 to 2.8
-  sport('martial', 'Martial arts', 3), // 5.3 to 10.3
+  sport('yoga', 'Yoga', 1, SHORT), // 2.3
   sport('dance', 'Dancing', 2), // 5.0
-  sport('basketball', 'Basketball', 3, SHORT), // 7.5
-  sport('netball', 'Netball', 2.5, SHORT), // 7.0
-  sport('rugby', 'Rugby', 3, [40, 60, 80]), // 6.3 to 8.3
-  sport('hockey', 'Hockey', 3, [35, 60, 70]), // 7.8
-  sport('cricket', 'Cricket', 1, LONG), // 4.8
   sport('golf', 'Golf', 1, LONG), // 4.3
-  sport('riding', 'Horse riding', 2, SHORT), // 5.5
   sport('other', 'Something else', 1.5, SHORT, { did: 'of something else' })];
 export const ACTIVITIES = [...MAIN, ...SPORTS];
 export const activityOf = e => ACTIVITIES.find(a => a.id === (e.activity || 'run')) || ACTIVITIES[0];
@@ -93,7 +81,7 @@ export function score(member, entries, realToday) {
 
   const left = Math.max(0, num(YEAR_END) - num(today)), ready = !warm && !over && n >= 7;
   const s = { member, begin, days: n, bal, drinksByDay: drinks, drinks: totalDrinks, metres: totalM, balance, types, nonsense, week, months, units, unitsWeek: units / n * 7, square, dry, dryDays, weeks,
-    acts, kinds: Object.keys(acts).length, sports: SPORTS.filter(a => acts[a.id]).length, rackets: ['tennis', 'squash', 'badminton', 'padel', 'tabletennis'].filter(k => acts[k]).length, runs: runs.length, longest: Math.max(0, ...runs), after, bar, behind, noJog, bigWeek, weekRuns, comeback, bestBank, dryWeekend, over, warm, left,
+    acts, kinds: Object.keys(acts).length, sports: SPORTS.filter(a => acts[a.id]).length, rackets: ['tennis', 'squash', 'badminton'].filter(k => acts[k]).length, runs: runs.length, longest: Math.max(0, ...runs), after, bar, behind, noJog, bigWeek, weekRuns, comeback, bestBank, dryWeekend, over, warm, left,
     projected: over ? balance : ready ? balance + balance / n * left : null,
     needWeek: ready && left ? Math.max(0, (totalDrinks + totalDrinks / n * left) * 1000 - totalM) / left * 7 : null };
   s.badges = BADGES.map(b => { const have = b.have(s); return { ...b, have, won: have >= b.need } });
@@ -130,7 +118,7 @@ export const BADGES = [
   B('swim1', 'swim', 'Making a Splash', 'Log your first swim', 1, s => s.acts.swim?.n || 0, null, 'teal'),
   B('foot1', 'football', 'Sunday League', 'Log your first game of football', 1, s => s.acts.football?.n || 0, null, 'teal'),
   B('tennis1', 'tennis', 'New Balls, Please', 'Log your first tennis', 1, s => s.acts.tennis?.n || 0, null, 'teal'),
-  B('rackets3', 'badminton', 'What a Racket', 'Try three racket sports', 3, s => s.rackets, v => `${v} sports`, 'teal'),
+  B('rackets3', 'badminton', 'What a Racket', 'Play tennis, squash and badminton', 3, s => s.rackets, v => `${v} sports`, 'teal'),
   B('sports5', 'climbing', 'Sports Day', 'Try five different sports', 5, s => s.sports, v => `${v} sports`, 'teal'),
   B('kinds3', 'x3', 'Triple Threat', 'Do three different activities', 3, s => s.kinds, v => `${v} kinds`, 'teal'),
   B('kinds4', 'x5', 'All-Rounder', 'Do five different activities', 5, s => s.kinds, v => `${v} kinds`, 'teal'),
