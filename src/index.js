@@ -69,12 +69,13 @@ const open = {
 };
 const own = {
   async add(b, env, me) {
-    const { id, kind, type, day } = b, note = kind === 'drink' && type === 'daft' && b.note ? String(b.note).replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24) || null : null;
+    const { id, kind, type, day } = b, words = n => String(b.note ?? '').replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, n) || null, note = kind === 'drink' && type === 'daft' ? words(24) : kind === 'run' && b.activity === 'other' ? words(60) : null;
     // Old copies of the app send plain kilometres run. Either way the server works out what it earned.
     const act = kind === 'run' ? ACTIVITIES.find(a => a.id === (b.activity ?? 'run')) : null, amount = act && Number(b.activity ? b.amount : b.metres / 1000);
     if (!/^[0-9a-f-]{36}$/.test(id ?? '')) throw new Bad('Bad entry.');
     if (!isDay(day) || day < FIRST || day > LAST || day > utcDay(1)) throw new Bad('That day can\'t be logged.');
     if (kind === 'drink' ? !TYPES.includes(type) : !act || !(amount >= act.min && amount <= act.max)) throw new Bad(act ? `That needs to be from ${act.min} to ${act.max.toLocaleString('en-GB')} ${act.unit}.` : 'Bad entry.');
+    if (act?.id === 'other' && !note) throw new Bad('Say what it was.');
     const metres = act && earns(act, amount);
     const r = await env.DB.prepare('INSERT INTO entries (id,member,kind,type,metres,day,at,note,activity,amount) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM entries WHERE member=? AND day=?) < 60 ON CONFLICT DO NOTHING')
       .bind(id, me.id, kind, kind === 'drink' ? type : null, metres, day, Date.now(), note, act?.id ?? null, amount, me.id, day).run();

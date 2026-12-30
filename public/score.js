@@ -25,7 +25,8 @@ export const SPORTS = [
   sport('yoga', 'Yoga', 1, SHORT), // 2.3
   sport('dance', 'Dancing', 2), // 5.0
   sport('golf', 'Golf', 1, LONG), // 4.3
-  sport('other', 'Something else', 1.5, SHORT, { did: 'of something else' })];
+  // The honesty box: they say what it was (kept in the note) and decide what it's worth, so the amount is already in drinks.
+  { id: 'other', name: 'Something else', sport: true, did: 'of something else', unit: 'drinks', rate: 1000, min: .1, max: 20, quick: [1], rule: 'You decide what it\'s worth.' }];
 export const ACTIVITIES = [...MAIN, ...SPORTS];
 export const activityOf = e => ACTIVITIES.find(a => a.id === (e.activity || 'run')) || ACTIVITIES[0];
 export const earns = (a, amount) => Math.round(amount * a.rate);
@@ -120,6 +121,7 @@ export const BADGES = [
   B('tennis1', 'tennis', 'New Balls, Please', 'Log your first tennis', 1, s => s.acts.tennis?.n || 0, null, 'teal'),
   B('rackets3', 'badminton', 'What a Racket', 'Play tennis, squash and badminton', 3, s => s.rackets, v => `${v} sports`, 'teal'),
   B('sports5', 'climbing', 'Sports Day', 'Try five different sports', 5, s => s.sports, v => `${v} sports`, 'teal'),
+  B('fiddle', 'other', 'Creative Accounting', 'Talk your way into some credit', 1, s => s.acts.other?.n || 0, null, 'teal'),
   B('kinds3', 'x3', 'Triple Threat', 'Do three different activities', 3, s => s.kinds, v => `${v} kinds`, 'teal'),
   B('kinds4', 'x5', 'All-Rounder', 'Do five different activities', 5, s => s.kinds, v => `${v} kinds`, 'teal'),
   B('bar1', 'beer', 'First Round', 'Log your first drink', 1, s => s.drinks, null, 'party'),
